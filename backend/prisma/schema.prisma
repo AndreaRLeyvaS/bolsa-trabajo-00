@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// BASE DEL GRUPO
+// Cada modelo tiene solo sus campos básicos y un dueño.
+// El dueño le agrega lo que su historia necesite.
+// Para cambiar el modelo de otra historia, avisa primero al grupo.
+// ============================================================
+
+// ==================== HU-1 · Cuenta y acceso ====================
+
+model Estudiante {
+  id           Int           @id @default(autoincrement())
+  nombres      String
+  apellidos    String
+  correo       String        @unique
+  password     String
+  carrera      String
+  ciclo        Int
+  habilidades  Habilidad[]
+  experiencias Experiencia[]
+  guardadas    Guardada[]
+  postulaciones Postulacion[]
+}
+
+model Empresa {
+  id              Int            @id @default(autoincrement())
+  razonSocial     String
+  ruc             String         @unique
+  nombreComercial String
+  sector          String
+  tamano          String
+  correo          String         @unique
+  telefono        String
+  password        String
+  distrito        String
+  descripcion     String
+  convocatorias   Convocatoria[]
+}
+
+// ==================== HU-2 · Perfil del estudiante ====================
+
+enum NivelHabilidad {
+  BASICO
+  INTERMEDIO
+  AVANZADO
+}
+
+model Habilidad {
+  id           Int            @id @default(autoincrement())
+  nombre       String
+  nivel        NivelHabilidad
+  estudiante   Estudiante     @relation(fields: [estudianteId], references: [id])
+  estudianteId Int
+}
+
+model Experiencia {
+  id           Int        @id @default(autoincrement())
+  cargo        String
+  organizacion String
+  fechaInicio  DateTime
+  fechaFin     DateTime?  // null = trabaja ahí actualmente
+  descripcion  String
+  estudiante   Estudiante @relation(fields: [estudianteId], references: [id])
+  estudianteId Int
+}
+
+// ==================== HU-3 · Empresa y convocatorias ====================
+
+enum Modalidad {
+  PRESENCIAL
+  HIBRIDO
+  REMOTO
+}
+
+enum Jornada {
+  MEDIO_TIEMPO
+  TIEMPO_COMPLETO
+}
+
+enum EstadoConvocatoria {
+  BORRADOR
+  PUBLICADA
+  CERRADA
+}
+
+model Convocatoria {
+  id               Int                @id @default(autoincrement())
+  puesto           String
+  descripcion      String
+  funciones        String[]
+  perfilBuscado    String[]
+  habilidades      String[]
+  carreras         String[]
+  cicloMinimo      Int
+  modalidad        Modalidad
+  jornada          Jornada
+  horasSemanales   Int
+  distrito         String
+  subvencion       Int
+  beneficios       String
+  vacantes         Int
+  fechaPublicacion DateTime
+  fechaCierre      DateTime
+  estado           EstadoConvocatoria @default(BORRADOR)
+  empresa          Empresa            @relation(fields: [empresaId], references: [id])
+  empresaId        Int
+  guardadas        Guardada[]
+  postulaciones    Postulacion[]
+}
+
+// ==================== HU-4 · Catálogo de convocatorias ====================
+
+model Guardada {
+  id             Int          @id @default(autoincrement())
+  estudiante     Estudiante   @relation(fields: [estudianteId], references: [id])
+  estudianteId   Int
+  convocatoria   Convocatoria @relation(fields: [convocatoriaId], references: [id])
+  convocatoriaId Int
+  fecha          DateTime     @default(now())
+
+  @@unique([estudianteId, convocatoriaId])
+}
+
+// ==================== HU-5 · Postulaciones ====================
+
+enum EstadoPostulacion {
+  RECIBIDA
+  EN_REVISION
+  ACEPTADA
+  DESCARTADA
+  RETIRADA
+}
+
+model Postulacion {
+  id             Int               @id @default(autoincrement())
+  estudiante     Estudiante        @relation(fields: [estudianteId], references: [id])
+  estudianteId   Int
+  convocatoria   Convocatoria      @relation(fields: [convocatoriaId], references: [id])
+  convocatoriaId Int
+  mensaje        String?
+  estado         EstadoPostulacion @default(RECIBIDA)
+  fecha          DateTime          @default(now())
+  notas          NotaInterna[]
+
+  @@unique([estudianteId, convocatoriaId])   // no se puede postular dos veces
+}
+
+model NotaInterna {
+  id            Int         @id @default(autoincrement())
+  texto         String
+  fecha         DateTime    @default(now())
+  postulacion   Postulacion @relation(fields: [postulacionId], references: [id])
+  postulacionId Int
+}

@@ -1,0 +1,4 @@
+### El servidor está prendido
+GET http://localhost:3000/
+
+### Cada historia crea su propio archivo de pruebas: hu1.http, hu2.http, ...
