@@ -172,7 +172,7 @@ export const misPostulaciones = async function (estudianteId, estado) {
     orderBy : { fechaActualizacion : "desc" },
     include : {
       convocatoria : {
-        include : { empresa : { select : { id : true, nombreComercial : true, distrito : true } } }
+        include : { empresa : { select : { id : true, nombreComercial : true, sector : true, distrito : true } } }
       }
     }
   })
