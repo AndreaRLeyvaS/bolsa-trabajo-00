@@ -11,6 +11,7 @@ docker compose up -d          # PostgreSQL en el puerto 5434
 copy .env.example .env        # solo la primera vez (en Mac/Linux: cp)
 npm install
 npx prisma migrate dev        # crea o actualiza las tablas con las migraciones del repo
+npx prisma generate           # crea el cliente de Prisma en src/generated (Prisma 7 no lo hace solo)
 npx prisma db seed            # datos de prueba
 npm run dev                   # http://localhost:3000
 ```
@@ -49,7 +50,7 @@ Errores con el formato `{ "message": "..." }`: `400` datos inválidos, `404` no 
 2. Avisa en el grupo **antes** de crear la migración, para que no haya dos a la vez.
 3. `npx prisma migrate dev --name <que-cambiaste>` (por ejemplo `--name agrega-telefono-estudiante`).
 4. Sube el `schema.prisma` **y** la carpeta nueva de `prisma/migrations/`.
-5. Los demás hacen `git pull` y `npx prisma migrate dev`.
+5. Los demás hacen `git pull`, `npx prisma migrate dev` y `npx prisma generate`.
 
 ## Qué NO se sube
 
