@@ -1,0 +1,128 @@
+### ===== HU-5 · Postulaciones =====
+# Correr antes: npx prisma migrate reset y luego npx prisma db seed
+@api = http://localhost:3000
+
+### ---------- ESTUDIANTE (Mariana, id 1) ----------
+
+### 5.1 ¿Puede postular a la convocatoria 5? (no ha postulado)
+GET {{api}}/convocatorias/5/postulacion?estudianteId=1
+
+### 5.1 Postular a la convocatoria 5 → 201
+POST {{api}}/postulaciones
+Content-Type: application/json
+
+{
+  "estudianteId": 1,
+  "convocatoriaId": 5,
+  "mensaje": "Me interesa aplicar Power BI en un equipo de negocio."
+}
+
+### 5.1 Postular dos veces a la misma → 409
+POST {{api}}/postulaciones
+Content-Type: application/json
+
+{ "estudianteId": 1, "convocatoriaId": 5 }
+
+### 5.1 Postular a una convocatoria cerrada (id 9 está CERRADA; usar otro estudiante) → 409
+POST {{api}}/postulaciones
+Content-Type: application/json
+
+{ "estudianteId": 2, "convocatoriaId": 9 }
+
+### 5.1 Postular a un borrador (id 10) → 404
+POST {{api}}/postulaciones
+Content-Type: application/json
+
+{ "estudianteId": 1, "convocatoriaId": 10 }
+
+### 5.1 Datos inválidos → 400
+POST {{api}}/postulaciones
+Content-Type: application/json
+
+{ "estudianteId": "abc" }
+
+### 5.2 Convocatorias sugeridas después de postular
+GET {{api}}/postulaciones/1/sugeridas?estudianteId=1
+
+### 5.3 Mis postulaciones (todas)
+GET {{api}}/estudiantes/1/postulaciones
+
+### 5.3 Mis postulaciones filtradas por estado
+GET {{api}}/estudiantes/1/postulaciones?estado=EN_REVISION
+
+### 5.3 Estado inválido → 400
+GET {{api}}/estudiantes/1/postulaciones?estado=PENDIENTE
+
+### 5.4 Detalle de una postulación
+GET {{api}}/postulaciones/1?estudianteId=1
+
+### 5.4 Detalle de una postulación ajena → 404
+GET {{api}}/postulaciones/7?estudianteId=1
+
+### 5.4 Retirar la postulación 2 (recibida y vigente) → 200
+POST {{api}}/postulaciones/2/retirar
+Content-Type: application/json
+
+{ "estudianteId": 1 }
+
+### 5.4 Retirar una ya aceptada (id 3) → 409
+POST {{api}}/postulaciones/3/retirar
+Content-Type: application/json
+
+{ "estudianteId": 1 }
+
+### 5.4 Retirar en convocatoria cerrada (id 6) → 409
+POST {{api}}/postulaciones/6/retirar
+Content-Type: application/json
+
+{ "estudianteId": 1 }
+
+### ---------- EMPRESA (Consultora Andes Perú, id 1) ----------
+
+### 5.5 Bandeja de la convocatoria 1
+GET {{api}}/convocatorias/1/postulantes?empresaId=1
+
+### 5.5 Bandeja con filtros
+GET {{api}}/convocatorias/1/postulantes?empresaId=1&estado=RECIBIDA&ciclo=9&buscar=renzo
+
+### 5.5 Bandeja de una convocatoria de otra empresa → 404
+GET {{api}}/convocatorias/2/postulantes?empresaId=1
+
+### 5.5 Cambiar estado en lote → 200
+POST {{api}}/postulaciones/estado
+Content-Type: application/json
+
+{ "empresaId": 1, "ids": [7, 8, 9], "estado": "EN_REVISION" }
+
+### 5.5 Lote con una postulación de otra empresa (id 2) → 404
+POST {{api}}/postulaciones/estado
+Content-Type: application/json
+
+{ "empresaId": 1, "ids": [7, 2], "estado": "ACEPTADA" }
+
+### 5.6 Aceptar una postulación → 200
+POST {{api}}/postulaciones/1/estado
+Content-Type: application/json
+
+{ "empresaId": 1, "estado": "ACEPTADA" }
+
+### 5.6 Estado no permitido para la empresa → 400
+POST {{api}}/postulaciones/1/estado
+Content-Type: application/json
+
+{ "empresaId": 1, "estado": "RETIRADA" }
+
+### 5.6 Perfil del postulante, con notas y anterior / siguiente
+GET {{api}}/postulaciones/1/perfil-postulante?empresaId=1
+
+### 5.6 Guardar nota interna → 201
+POST {{api}}/postulaciones/1/notas
+Content-Type: application/json
+
+{ "empresaId": 1, "texto": "Coordinar segunda entrevista con el líder de producto." }
+
+### 5.6 Nota vacía → 400
+POST {{api}}/postulaciones/1/notas
+Content-Type: application/json
+
+{ "empresaId": 1, "texto": "   " }

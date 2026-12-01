@@ -148,6 +148,9 @@ model Postulacion {
   mensaje        String?
   estado         EstadoPostulacion @default(RECIBIDA)
   fecha          DateTime          @default(now())
+  fechaRevision      DateTime?                     // cuándo pasó a EN_REVISION (línea de tiempo 5.4)
+  fechaResultado     DateTime?                     // cuándo fue aceptada, descartada o retirada
+  fechaActualizacion DateTime @default(now()) @updatedAt   // "última actualización" de 5.3
   notas          NotaInterna[]
 
   @@unique([estudianteId, convocatoriaId])   // no se puede postular dos veces

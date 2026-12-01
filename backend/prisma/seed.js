@@ -74,7 +74,52 @@ if (total > 0) {
       data : { ...base, ...c }
     })
   }
+    // ---------- Postulaciones (HU-5) ----------
+  // Postulantes de la bandeja 5.5 (convocatoria 1, Consultora Andes Perú)
+  const postulantes = [
+    { nombres : "Renzo", apellidos : "Vílchez Ccahuana", ciclo : 9 },
+    { nombres : "Camila", apellidos : "Sotelo Paredes", ciclo : 8 },
+    { nombres : "Diego", apellidos : "Ramos Huamán", ciclo : 10 },
+    { nombres : "Álvaro", apellidos : "Ccopa Mendoza", ciclo : 9 },
+    { nombres : "Valeria", apellidos : "Núñez Bustamante", ciclo : 8, carrera : "Ingeniería Industrial" },
+    { nombres : "Andrea", apellidos : "Palomino Zárate", ciclo : 7 }
+  ]
+  const idsPostulantes = []
+  for (const p of postulantes) {
+    const correo = `${p.nombres}.${p.apellidos.split(" ")[0]}@aloe.ulima.edu.pe`
+      .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    const estudiante = await prisma.estudiante.create({
+      data : { nombres : p.nombres, apellidos : p.apellidos, correo, password : PASSWORD_PRUEBA, carrera : p.carrera ?? "Ingeniería de Sistemas", ciclo : p.ciclo }
+    })
+    idsPostulantes.push(estudiante.id)
+  }
 
+  const postulaciones = [
+    // Mariana (id 1) en varias convocatorias, con todos los estados (5.3)
+    { estudianteId : 1, convocatoriaId : 1, estado : "EN_REVISION", fecha : enDias(-12), fechaRevision : enDias(-4), mensaje : "Me interesa el módulo de reportes que mencionan en la convocatoria: hice algo parecido con SQL y React en un proyecto del curso de Bases de Datos." },
+    { estudianteId : 1, convocatoriaId : 2, estado : "RECIBIDA", fecha : enDias(-3) },
+    { estudianteId : 1, convocatoriaId : 3, estado : "ACEPTADA", fecha : enDias(-14), fechaRevision : enDias(-10), fechaResultado : enDias(-2) },
+    { estudianteId : 1, convocatoriaId : 4, estado : "DESCARTADA", fecha : enDias(-8), fechaRevision : enDias(-6), fechaResultado : enDias(-1) },
+    { estudianteId : 1, convocatoriaId : 6, estado : "RETIRADA", fecha : enDias(-9), fechaResultado : enDias(-5) },
+    { estudianteId : 1, convocatoriaId : 9, estado : "RECIBIDA", fecha : enDias(-40) },   // convocatoria cerrada: no puede retirarse
+    // Resto de postulantes de la convocatoria 1 (5.5)
+    { estudianteId : idsPostulantes[0], convocatoriaId : 1, estado : "RECIBIDA", fecha : enDias(-1) },
+    { estudianteId : idsPostulantes[1], convocatoriaId : 1, estado : "RECIBIDA", fecha : enDias(-2) },
+    { estudianteId : idsPostulantes[2], convocatoriaId : 1, estado : "RECIBIDA", fecha : enDias(-3) },
+    { estudianteId : idsPostulantes[3], convocatoriaId : 1, estado : "EN_REVISION", fecha : enDias(-5), fechaRevision : enDias(-2) },
+    { estudianteId : idsPostulantes[4], convocatoriaId : 1, estado : "ACEPTADA", fecha : enDias(-8), fechaRevision : enDias(-6), fechaResultado : enDias(-3) },
+    { estudianteId : idsPostulantes[5], convocatoriaId : 1, estado : "DESCARTADA", fecha : enDias(-9), fechaRevision : enDias(-7), fechaResultado : enDias(-4) }
+  ]
+  for (const p of postulaciones) {
+    await prisma.postulacion.create({
+      data : { ...p, fechaActualizacion : p.fechaResultado ?? p.fechaRevision ?? p.fecha }
+    })
+  }
+
+  // Nota interna de ejemplo (5.6), sobre la postulación de Mariana a la convocatoria 1
+  await prisma.notaInterna.create({
+    data : { postulacionId : 1, texto : "Buen manejo de SQL en la entrevista técnica. Coordinar segunda entrevista con el líder de producto." }
+  })
   // Cada historia agrega aquí sus datos de prueba (habilidades, guardadas, postulaciones...)
 
   console.log("Seed: datos insertados")
