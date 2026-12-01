@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import Header from './Componentes/Header';
-import Footer from './Componentes/Footer';
+import Header from './componentes/Header';
+import Footer from './componentes/Footer';
 
 // Importaciones del Capítulo 1
 import Landing from './Paginas/CAP_1/1.1_Landing';
