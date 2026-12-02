@@ -1,223 +1,119 @@
+// HU-5 · 5.1 Postular: resumen previo del perfil que se enviará + mensaje opcional
+// Ruta: /convocatorias/:id/postular — GET /api/postulaciones/previa/:id y POST /api/postulaciones
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { postulacionApi } from '../../api/postulacion.api';
+import { useCarga } from '../../hooks/useCarga';
+import { soles, fecha } from '../../utils/formato';
+import {
+  Pagina, TituloPagina, Cargando, ErrorCarga, Avatar, EtiquetaEstado, Campo, claseInput, tarjeta,
+  botonPrimario, botonSecundario, useAviso,
+} from '../../componentes/comunes';
+import { Completitud } from '../../componentes/PerfilEstudiante';
+
+const MAX = 500;
 
 export default function PostulacionModal() {
-  // Estado para alternar entre las 4 piezas del punto 5.1
-  const [piezaActiva, setPiezaActiva] = useState('sin_guardadas'); // 'modal_confirmar' | 'perfil_incompleto' | 'sin_guardadas' | 'sin_postulaciones'
-  
-  // Estado para el mensaje al reclutador y contador de caracteres
-  const [mensaje, setMensaje] = useState(
-    "Me interesa el módulo de reportes que mencionan en la convocatoria: hice algo parecido con SQL y React en un proyecto del curso de Bases de Datos."
-  );
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const avisar = useAviso();
+  const { datos, cargando, error } = useCarga(() => postulacionApi.previa(id), [id]);
+  const [mensaje, setMensaje] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [errorMensaje, setErrorMensaje] = useState('');
+
+  const enviar = async () => {
+    if (mensaje.length > MAX) {
+      setErrorMensaje(`Máximo ${MAX} caracteres.`);
+      return;
+    }
+    setEnviando(true);
+    try {
+      const p = await postulacionApi.postular(Number(id), mensaje.trim() || null);
+      navigate(`/postulaciones/${p.id}/confirmacion`, { replace: true });
+    } catch (err) {
+      setErrorMensaje(err.errores?.mensaje ?? '');
+      avisar(err.message, 'error');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  if (cargando) return <Pagina><Cargando /></Pagina>;
+  if (error) return <Pagina><ErrorCarga error={error} /></Pagina>;
+
+  const { convocatoria: c, perfil, advertencias, postulacionExistente } = datos;
 
   return (
-    <div className="min-h-[calc(100vh-112px)] bg-[#F5F7FA] font-sans p-6">
-      
-      {/* BARRA DE DEMO PARA EL PROFESOR (Alternar Piezas del 5.1) */}
-      <div className="max-w-[1200px] mx-auto bg-gray-100 border border-gray-300 rounded-lg p-3 mb-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-bold text-[#1A2B4C]">Probar Piezas del Punto 5.1:</span>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setPiezaActiva('modal_confirmar')}
-              className={`px-3 py-1.5 rounded font-medium border ${piezaActiva === 'modal_confirmar' ? 'bg-[#1A2B4C] text-white' : 'bg-white text-[#374151]'}`}
-            >
-              1. Modal Confirmar Postulación
-            </button>
-            <button
-              onClick={() => setPiezaActiva('perfil_incompleto')}
-              className={`px-3 py-1.5 rounded font-medium border ${piezaActiva === 'perfil_incompleto' ? 'bg-[#1A2B4C] text-white' : 'bg-white text-[#374151]'}`}
-            >
-              2. Aviso Perfil Incompleto
-            </button>
-            <button
-              onClick={() => setPiezaActiva('sin_guardadas')}
-              className={`px-3 py-1.5 rounded font-medium border ${piezaActiva === 'sin_guardadas' ? 'bg-[#1A2B4C] text-white' : 'bg-white text-[#374151]'}`}
-            >
-              3. Sin Guardadas (4.3)
-            </button>
-            <button
-              onClick={() => setPiezaActiva('sin_postulaciones')}
-              className={`px-3 py-1.5 rounded font-medium border ${piezaActiva === 'sin_postulaciones' ? 'bg-[#1A2B4C] text-white' : 'bg-white text-[#374151]'}`}
-            >
-              4. Sin Postulaciones (5.3)
-            </button>
-          </div>
+    <Pagina ancho="max-w-[960px]">
+      <TituloPagina titulo="Postular a la convocatoria" subtitulo="Revisa lo que se enviará al reclutador antes de confirmar." />
+
+      <section className={`${tarjeta} p-5 flex gap-4`}>
+        <Avatar nombre={c.empresa.razonSocial} url={c.empresa.logoUrl} />
+        <div>
+          <p className="text-[17px] font-semibold text-[#123A5F]">{c.puesto}</p>
+          <p className="text-[14px] text-[#16212B]">{c.empresa.razonSocial}</p>
+          <p className="text-[13px] text-[#67757F]">{c.modalidadNombre} · {c.jornadaNombre} · {soles(c.subvencion)} · Cierra {fecha(c.fechaCierre)}</p>
         </div>
-      </div>
+      </section>
 
-      {/* 🧩 PIEZA 1: MODAL DE CONFIRMAR POSTULACIÓN */}
-      {piezaActiva === 'modal_confirmar' && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl p-8 max-w-[560px] w-full shadow-2xl border border-[#E5E7EB] relative max-h-[90vh] overflow-y-auto">
-            
-            {/* Header del Modal */}
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-2xl font-bold text-[#1A2B4C]">Confirmar postulación</h2>
-                <p className="text-sm text-[#6B7280] mt-1">Revisa lo que enviarás a la empresa.</p>
+      {postulacionExistente ? (
+        <section className={`${tarjeta} mt-5 p-6 text-center`}>
+          <p className="text-[16px] font-semibold text-[#123A5F] flex items-center justify-center gap-2">
+            Ya postulaste a esta convocatoria <EtiquetaEstado estado={postulacionExistente.estado} />
+          </p>
+          <Link to={`/postulaciones/${postulacionExistente.id}`} className={`${botonPrimario} mt-4`}>Ver mi postulación</Link>
+        </section>
+      ) : !c.vigente ? (
+        <section className={`${tarjeta} mt-5 p-6 text-center text-[15px] font-semibold text-[#B4322B]`}>Esta convocatoria ya no recibe postulaciones.</section>
+      ) : (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]">
+          <div className="space-y-5">
+            {advertencias.length > 0 && (
+              <div className="rounded-md border border-[#B7791F] bg-[#F8EFDE] p-4 text-[14px] text-[#7A5212]">
+                <p className="font-semibold">Ten en cuenta:</p>
+                <ul className="mt-1 list-disc pl-5">{advertencias.map((a) => <li key={a}>{a}</li>)}</ul>
+                <p className="mt-1">Puedes postular igual; la empresa decidirá.</p>
               </div>
-              <button 
-                onClick={() => setPiezaActiva('modal_confirmar')}
-                className="text-gray-400 hover:text-black font-bold text-lg"
-              >
-                ✕
-              </button>
-            </div>
+            )}
 
-            {/* Resumen de Convocatoria */}
-            <div className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg p-4 my-5">
-              <div className="grid grid-cols-12 gap-3 items-center">
-                <div className="col-span-2 w-10 h-10 bg-[#EEF2F7] rounded-md text-[#1A2B4C] font-bold text-xs flex items-center justify-center shrink-0">
-                  AP
-                </div>
-                <div className="col-span-7">
-                  <h3 className="text-sm font-bold text-[#1A2B4C] truncate">
-                    Practicante de Desarrollo de Software
-                  </h3>
-                  <p className="text-xs text-[#6B7280] truncate mt-0.5">
-                    Consultora Andes Perú · Híbrido · San Isidro · cierra 30/09/2026
-                  </p>
-                </div>
-                <div className="col-span-3 text-right">
-                  <span className="text-base font-bold text-[#1A2B4C]">S/ 1,850.00</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Perfil que se enviará */}
-            <div className="space-y-2 mb-5">
-              <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
-                  PERFIL QUE SE ENVIARÁ
-                </span>
-                <button className="text-xs font-semibold text-[#1A2B4C] underline hover:text-[#121E36]">
-                  Editar mi perfil
-                </button>
-              </div>
-
-              <div className="border border-[#E5E7EB] rounded-lg p-4 flex items-center gap-4">
-                <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=280&q=85" alt="Mariana Quispe" className="h-14 w-14 shrink-0 rounded-lg border border-[#E5E7EB] object-cover" />
+            <section className={`${tarjeta} p-5`}>
+              <h2 className="text-[16px] font-semibold text-[#123A5F]">Perfil que se enviará</h2>
+              <div className="mt-3 flex items-center gap-3">
+                <Avatar nombre={perfil.nombre} url={perfil.fotoUrl} tamano={48} redondo />
                 <div>
-                  <p className="text-sm font-bold text-[#1A2B4C]">Mariana Lucía Quispe Ramírez</p>
-                  <p className="text-xs text-[#6B7280] mt-0.5">
-                    Ingeniería de Sistemas · Octavo ciclo · 9 habilidades · 3 experiencias
-                  </p>
+                  <p className="text-[15px] font-semibold">{perfil.nombre}</p>
+                  <p className="text-[13px] text-[#67757F]">{perfil.carreraNombre} · Ciclo {perfil.ciclo} · {perfil.correo}</p>
                 </div>
               </div>
-            </div>
+              {perfil.resumen && <p className="mt-3 text-[14px] text-[#16212B] line-clamp-3">{perfil.resumen}</p>}
+              <p className="mt-3 text-[13px] text-[#67757F]">
+                {perfil.habilidades.length} habilidades · {perfil.experiencias.length} experiencias ·{' '}
+                <Link to="/estudiante/perfil" className="font-semibold text-[#123A5F] hover:underline">Editar mi perfil</Link>
+              </p>
+            </section>
 
-            {/* Mensaje al Reclutador */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider block">
-                MENSAJE AL RECLUTADOR — OPCIONAL
-              </span>
-              <textarea
-                rows={3}
-                value={mensaje}
-                onChange={(e) => setMensaje(e.target.value)}
-                maxLength={500}
-                className="w-full p-3 border border-[#E5E7EB] rounded-md text-xs text-[#374151] focus:outline-none focus:border-[#1A2B4C] leading-relaxed"
-              />
-              <div className="flex justify-between text-[11px] text-[#6B7280]">
-                <span>Cuenta en una o dos frases por qué te interesa el puesto.</span>
-                <span>{mensaje.length} / 500</span>
-              </div>
-            </div>
-
-            {/* Footer Botones */}
-            <div className="flex justify-end gap-3 pt-5 mt-6 border-t border-[#F3F4F6]">
-              <button 
-                onClick={() => setPiezaActiva('modal_confirmar')}
-                className="px-5 py-2.5 border border-[#D1D5DB] bg-white text-[#374151] text-xs font-semibold rounded-md hover:bg-gray-50 transition"
-              >
-                Cancelar
-              </button>
-              <Link 
-                to="/postulaciones/confirmacion"
-                className="px-6 py-2.5 bg-[#1A2B4C] text-white text-xs font-bold rounded-md hover:bg-[#121E36] transition shadow-sm inline-block"
-              >
-                Enviar postulación
-              </Link>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* 🧩 PIEZA 2: AVISO DE PERFIL INCOMPLETO */}
-      {piezaActiva === 'perfil_incompleto' && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl p-7 max-w-[520px] w-full shadow-2xl border border-[#E5E7EB]">
-            
-            <div className="w-10 h-10 rounded-full bg-[#FEF3C7] text-[#92400E] font-bold text-lg flex items-center justify-center mb-4">
-              !
-            </div>
-
-            <p className="text-sm text-[#374151] leading-relaxed mb-4">
-              Tu perfil está completo al <strong>42 %</strong>. Puedes postular igual, pero las empresas priorizan perfiles con habilidades y experiencia.
-            </p>
-
-            {/* Barra de Progreso */}
-            <div className="w-full bg-[#F3F4F6] h-2 rounded-full mb-6 overflow-hidden">
-              <div className="bg-[#F59E0B] h-full w-[42%]" />
-            </div>
+            <section className={`${tarjeta} p-5`}>
+              <Campo id="mensaje" etiqueta="Mensaje al reclutador (opcional)" error={errorMensaje} ayuda={`${mensaje.length}/${MAX}`}>
+                <textarea
+                  id="mensaje"
+                  rows={5}
+                  value={mensaje}
+                  onChange={(e) => { setMensaje(e.target.value); setErrorMensaje(''); }}
+                  placeholder="Cuéntale brevemente por qué te interesa el puesto."
+                  className={`${claseInput(errorMensaje)} h-auto py-2`}
+                />
+              </Campo>
+            </section>
 
             <div className="flex justify-end gap-3">
-              <button className="px-5 py-2.5 border border-[#D1D5DB] bg-white text-[#374151] text-xs font-semibold rounded-md hover:bg-gray-50 transition">
-                Postular así
-              </button>
-              <button className="px-5 py-2.5 bg-[#1A2B4C] text-white text-xs font-bold rounded-md hover:bg-[#121E36] transition shadow-sm">
-                Completar mi perfil
-              </button>
+              <button onClick={() => navigate(-1)} className={botonSecundario}>Cancelar</button>
+              <button onClick={enviar} disabled={enviando} className={botonPrimario}>{enviando ? 'Enviando...' : 'Confirmar postulación'}</button>
             </div>
-
           </div>
+          <aside><Completitud completitud={perfil.completitud} /></aside>
         </div>
       )}
-
-      {/* 🧩 PIEZA 3: ESTADO VACÍO - 4.3 SIN CONVOCATORIAS GUARDADAS */}
-      {piezaActiva === 'sin_guardadas' && (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-12 text-center max-w-[520px] mx-auto my-8 shadow-sm">
-          <div className="w-24 h-24 bg-[#EEF2F7] rounded-full flex items-center justify-center mx-auto mb-5 text-4xl text-[#1A2B4C]">
-            ★
-          </div>
-          <h2 className="text-xl font-bold text-[#1A2B4C] mb-2">
-            No has guardado convocatorias
-          </h2>
-          <p className="text-sm text-[#6B7280] leading-relaxed max-w-sm mx-auto mb-6">
-            Guarda las que te interesen desde el catálogo y compáralas antes de postular.
-          </p>
-          <Link
-            to="/convocatorias"
-            className="inline-block px-6 py-2.5 bg-[#1A2B4C] text-white text-xs font-bold rounded-md hover:bg-[#121E36] transition shadow-sm"
-          >
-            Ir al catálogo
-          </Link>
-        </div>
-      )}
-
-      {/* 🧩 PIEZA 4: ESTADO VACÍO - 5.3 SIN POSTULACIONES */}
-      {piezaActiva === 'sin_postulaciones' && (
-        <div className="bg-white border border-[#E5E7EB] rounded-lg p-12 text-center max-w-[560px] mx-auto my-8 shadow-sm">
-          <div className="w-24 h-24 bg-[#EEF2F7] rounded-full flex items-center justify-center mx-auto mb-5 text-4xl text-[#1A2B4C]">
-            📄
-          </div>
-          <h2 className="text-xl font-bold text-[#1A2B4C] mb-2">
-            Aún no postulas a ninguna convocatoria
-          </h2>
-          <p className="text-sm text-[#6B7280] leading-relaxed max-w-md mx-auto mb-6">
-            Hay 38 convocatorias vigentes para Ingeniería de Sistemas. Aquí verás el estado de cada postulación que envíes.
-          </p>
-          <Link
-            to="/convocatorias"
-            className="inline-block px-6 py-2.5 bg-[#1A2B4C] text-white text-xs font-bold rounded-md hover:bg-[#121E36] transition shadow-sm"
-          >
-            Ver convocatorias de mi carrera
-          </Link>
-        </div>
-      )}
-
-    </div>
+    </Pagina>
   );
 }

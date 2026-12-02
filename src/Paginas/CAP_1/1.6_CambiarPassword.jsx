@@ -1,74 +1,94 @@
+// HU-1 · 1.6 Cambiar contraseña (cualquier usuario con sesión) — PUT /api/auth/password
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { authApi } from '../../api/auth.api';
+import {
+  Pagina, TituloPagina, Campo, claseInput, tarjeta, botonPrimario, botonSecundario, useAviso,
+} from '../../componentes/comunes';
+
+const INICIAL = { passwordActual: '', passwordNueva: '', confirmarPassword: '' };
+
 export default function CambiarPassword() {
+  const navigate = useNavigate();
+  const avisar = useAviso();
+  const [form, setForm] = useState(INICIAL);
+  const [errores, setErrores] = useState({});
+  const [mensaje, setMensaje] = useState({ tipo: '', texto: '' });
+  const [enviando, setEnviando] = useState(false);
+
+  const cambiar = (e) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    setErrores((prev) => ({ ...prev, [e.target.name]: undefined }));
+  };
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    setMensaje({ tipo: '', texto: '' });
+    // Validación en el front (la API vuelve a validar lo mismo)
+    const errs = {};
+    if (!form.passwordActual) errs.passwordActual = 'Ingresa tu contraseña actual.';
+    if (form.passwordNueva.length < 8 || !/[A-Z]/.test(form.passwordNueva) || !/\d/.test(form.passwordNueva))
+      errs.passwordNueva = 'Mínimo 8 caracteres, con una mayúscula y un número.';
+    if (form.confirmarPassword !== form.passwordNueva) errs.confirmarPassword = 'Las contraseñas no coinciden.';
+    setErrores(errs);
+    if (Object.keys(errs).length) return;
+
+    setEnviando(true);
+    try {
+      await authApi.cambiarPassword(form);
+      setForm(INICIAL);
+      setMensaje({ tipo: 'ok', texto: 'Tu contraseña se actualizó. Úsala la próxima vez que inicies sesión.' });
+      avisar('Contraseña actualizada.');
+    } catch (error) {
+      setErrores(error.errores ?? {});
+      setMensaje({ tipo: 'error', texto: error.message });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   return (
-    <div className="max-w-[900px] mx-auto px-4 py-12">
-      <h1 className="text-3xl font-bold text-[#123A5F] mb-2">Mi Perfil</h1>
-      <p className="text-[#67757F] mb-8">Administra tu seguridad y actualiza tus credenciales de acceso.</p>
+    <Pagina ancho="max-w-[640px]">
+      <TituloPagina titulo="Cambiar contraseña" subtitulo="Por seguridad te pedimos tu contraseña actual antes de cambiarla." />
 
-      <div className="bg-white border border-[#DCE3EA] rounded-lg p-8 shadow-sm">
-        <h2 className="text-lg font-bold text-[#123A5F] border-b border-[#DCE3EA] pb-4 mb-6">
-          Cambiar Contraseña
-        </h2>
-
-        {/* Formulario de actualización */}
-        <form onSubmit={(e) => { e.preventDefault(); alert("¡Contraseña actualizada exitosamente!"); }}>
-          
-          <div className="mb-5 max-w-md">
-            <label className="block text-xs font-bold text-[#67757F] uppercase tracking-wide mb-1">
-              Contraseña actual
-            </label>
-            <input 
-              type="password" 
-              placeholder="••••••••" 
-              required
-              className="w-full p-2.5 border border-[#DCE3EA] rounded focus:outline-none focus:border-[#123A5F]"
-            />
+      <form onSubmit={enviar} noValidate className={`${tarjeta} p-6 sm:p-8 space-y-5`}>
+        {mensaje.texto && (
+          <div
+            role={mensaje.tipo === 'error' ? 'alert' : 'status'}
+            className={`rounded-md border p-3 text-sm ${
+              mensaje.tipo === 'ok'
+                ? 'border-[#2F7D4F] bg-[#E3F2EA] text-[#2F7D4F]'
+                : 'border-[#B4322B] bg-[#FBE9E7] text-[#B4322B]'
+            }`}
+          >
+            {mensaje.texto}
           </div>
+        )}
 
-          <div className="mb-5 max-w-md">
-            <label className="block text-xs font-bold text-[#67757F] uppercase tracking-wide mb-1">
-              Nueva contraseña
-            </label>
-            <input 
-              type="password" 
-              placeholder="••••••••" 
-              required
-              className="w-full p-2.5 border border-[#DCE3EA] rounded focus:outline-none focus:border-[#123A5F]"
-            />
-            <p className="text-xs text-[#67757F] mt-1">
-              Mínimo 8 caracteres, con una mayúscula y un número.
-            </p>
-          </div>
+        <Campo id="passwordActual" etiqueta="Contraseña actual" error={errores.passwordActual}>
+          <input id="passwordActual" name="passwordActual" type="password" value={form.passwordActual} onChange={cambiar}
+            placeholder="Escribe tu contraseña actual" autoComplete="current-password" className={claseInput(errores.passwordActual)} />
+        </Campo>
 
-          <div className="mb-8 max-w-md">
-            <label className="block text-xs font-bold text-[#67757F] uppercase tracking-wide mb-1">
-              Confirmar nueva contraseña
-            </label>
-            <input 
-              type="password" 
-              placeholder="••••••••" 
-              required
-              className="w-full p-2.5 border border-[#DCE3EA] rounded focus:outline-none focus:border-[#123A5F]"
-            />
-          </div>
+        <Campo id="passwordNueva" etiqueta="Nueva contraseña" error={errores.passwordNueva} ayuda="Mínimo 8 caracteres, con una mayúscula y un número.">
+          <input id="passwordNueva" name="passwordNueva" type="password" value={form.passwordNueva} onChange={cambiar}
+            placeholder="Escribe la nueva contraseña" autoComplete="new-password" className={claseInput(errores.passwordNueva)} />
+        </Campo>
 
-          {/* Botones de acción */}
-          <div className="flex gap-4">
-            <button 
-              type="button" 
-              className="px-6 py-2.5 border border-[#DCE3EA] bg-white text-[#67757F] rounded font-bold hover:bg-gray-50 transition"
-            >
-              Cancelar
-            </button>
-            <button 
-              type="submit" 
-              className="px-6 py-2.5 bg-[#123A5F] text-white rounded font-bold hover:bg-[#0C2A46] transition"
-            >
-              Guardar cambios
-            </button>
-          </div>
-          
-        </form>
-      </div>
-    </div>
+        <Campo id="confirmarPassword" etiqueta="Confirmar nueva contraseña" error={errores.confirmarPassword}>
+          <input id="confirmarPassword" name="confirmarPassword" type="password" value={form.confirmarPassword} onChange={cambiar}
+            placeholder="Repite la nueva contraseña" autoComplete="new-password" className={claseInput(errores.confirmarPassword)} />
+        </Campo>
+
+        <div className="flex flex-wrap justify-end gap-3 border-t border-[#DCE3EA] pt-5">
+          <button type="button" onClick={() => navigate(-1)} className={botonSecundario}>
+            Volver
+          </button>
+          <button type="submit" disabled={enviando} className={botonPrimario}>
+            {enviando ? 'Guardando...' : 'Guardar contraseña'}
+          </button>
+        </div>
+      </form>
+    </Pagina>
   );
 }

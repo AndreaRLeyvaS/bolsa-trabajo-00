@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Header from './componentes/Header';
 import Footer from './componentes/Footer';
+import RutaProtegida from './componentes/RutaProtegida';
 
 // Importaciones del Capítulo 1
 import Landing from './Paginas/CAP_1/1.1_Landing';
@@ -16,7 +18,6 @@ import Error404 from './Paginas/CAP_1/1.7.2_Error404';
 import MiPerfil from './Paginas/CAP_2/2.1_MiPerfil';
 import MiPerfilEditar from './Paginas/CAP_2/2.1.1_MiPerfilEditar';
 import MiPerfilHabilidades from './Paginas/CAP_2/2.2_MiPerfilHabilidades';
-import MiPerfilEstadosVacios from './Paginas/CAP_2/2.2.1_MiPerfilEstadosVacios';
 import MiPerfilExperiencia from './Paginas/CAP_2/2.3_MiPerfilExperiencia';
 import VistaPublicaPerfil from './Paginas/CAP_2/2.4_VistaPublicaPerfil';
 
@@ -40,74 +41,87 @@ import DetallePostulacion from './Paginas/CAP_5/5.4_DetallePostulacion';
 import BandejaPostulantes from './Paginas/CAP_5/5.5_BandejaPostulantes';
 import PerfilPostulante from './Paginas/CAP_5/5.6_PerfilPostulante';
 
-// Importaciones del Capítulo 6
-import EscribirResena from './Paginas/CAP_6/6.1_EscribirResena';
-import ResenasFichaEmpresa from './Paginas/CAP_6/6.2_ResenasFichaEmpresa';
-import MisResenas from './Paginas/CAP_6/6.3_MisResenas';
-import RankingEmpresas from './Paginas/CAP_6/6.4_RankingEmpresas';
+// Las historias HU-6 (reseñas) y HU-7 (administración) no corresponden a un grupo
+// de 5 integrantes: sus pantallas (CAP_6, CAP_7) quedan en el repositorio pero sin ruta.
 
-// Importaciones del Capítulo 7
-import InicioSesionAdmin from './Paginas/CAP_7/7.1_InicioSesionAdmin';
-import TableroMetricas from './Paginas/CAP_7/7.2_TableroMetricas';
-import GestionUsuarios from './Paginas/CAP_7/7.3_GestionUsuarios';
-import DetalleUsuario from './Paginas/CAP_7/7.4_DetalleUsuario';
+const TITULO_APP = 'PrácticaLima · Bolsa de prácticas';
+
+// Al cambiar de página: vuelve arriba (o baja a la sección del #ancla) y
+// restaura el título de la pestaña. Cada página con <TituloPagina> pone el suyo.
+function ManejoScroll() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    document.title = TITULO_APP;
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return undefined;
+    }
+    // Se espera un momento a que la página pinte la sección del ancla
+    const espera = setTimeout(() => {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+    return () => clearTimeout(espera);
+  }, [pathname, hash]);
+  return null;
+}
 
 export default function App() {
   return (
-    <BrowserRouter>
+    // basename: en GitHub Pages la app vive en /<repositorio>/
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <ManejoScroll />
       <Header />
-      <main className="min-h-screen bg-[#F5F7FA]">
+      <main className="min-h-[calc(100vh-64px)]">
         <Routes>
-          {/* Rutas del Capítulo 1 */}
+          {/* ── Públicas (visitante) ── */}
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro-estudiante" element={<RegistroEstudiante />} />
           <Route path="/registro-empresa" element={<RegistroEmpresa />} />
           <Route path="/recuperar" element={<RecuperarPassword />} />
-          <Route path="/cambiar-password" element={<CambiarPassword />} />
           <Route path="/acceso-denegado" element={<Error403 />} />
-
-          {/* Rutas del Capítulo 2 - Perfil del Estudiante */}
-          <Route path="/estudiante/perfil" element={<MiPerfil />} />
-          <Route path="/estudiante/perfil/editar" element={<MiPerfilEditar />} />
-          <Route path="/estudiante/perfil/habilidades" element={<MiPerfilHabilidades />} />
-          <Route path="/estudiante/perfil/estados-vacios" element={<MiPerfilEstadosVacios />} />
-          <Route path="/estudiante/perfil/experiencia" element={<MiPerfilExperiencia />} />
-          <Route path="/estudiante/perfil-publico" element={<VistaPublicaPerfil />} />
-
-          {/* Rutas del Capítulo 3 */}
-          <Route path="/empresa/perfil" element={<PerfilEmpresa />} />
-          <Route path="/empresa/editar-perfil" element={<EditarPerfilEmpresa />} />
-          <Route path="/empresa/ficha-publica" element={<FichaPublicaEmpresa />} />
-          <Route path="/empresa/convocatorias" element={<MisConvocatorias />} />
-          <Route path="/empresa/nueva-convocatoria" element={<NuevaConvocatoria />} />
-
-          {/* Rutas del Capítulo 4 */}
           <Route path="/convocatorias" element={<CatalogoConvocatorias />} />
-          <Route path="/convocatorias/detalle" element={<DetalleConvocatoria />} />
-          <Route path="/guardadas" element={<ConvocatoriasGuardadas />} />
+          <Route path="/convocatorias/:id" element={<DetalleConvocatoria />} />
+          <Route path="/empresas/:id" element={<FichaPublicaEmpresa />} />
 
-          {/* Rutas del Capítulo 5 */}
-          <Route path="/postulaciones/modal" element={<PostulacionModal />} />
-          <Route path="/postulaciones/confirmacion" element={<ConfirmacionPostulacion />} />
-          <Route path="/postulaciones" element={<MisPostulaciones />} />
-          <Route path="/postulaciones/detalle" element={<DetallePostulacion />} />
-          <Route path="/empresa/bandeja" element={<BandejaPostulantes />} />
-          <Route path="/empresa/perfil-postulante" element={<PerfilPostulante />} />
+          {/* ── Cualquier usuario con sesión ── */}
+          <Route element={<RutaProtegida />}>
+            <Route path="/cambiar-password" element={<CambiarPassword />} />
+          </Route>
 
-          {/* Rutas del Capítulo 6 */}
-          <Route path="/empresa/escribir-resena" element={<EscribirResena />} />
-          <Route path="/empresa/resenas-ficha" element={<ResenasFichaEmpresa />} />
-          <Route path="/empresa/mis-resenas" element={<MisResenas />} />
-          <Route path="/empresa/ranking" element={<RankingEmpresas />} />
+          {/* ── Estudiante ── */}
+          <Route element={<RutaProtegida roles={['ESTUDIANTE']} />}>
+            <Route path="/estudiante/perfil" element={<MiPerfil />} />
+            <Route path="/estudiante/perfil/editar" element={<MiPerfilEditar />} />
+            <Route path="/estudiante/perfil/habilidades" element={<MiPerfilHabilidades />} />
+            <Route path="/estudiante/perfil/experiencia" element={<MiPerfilExperiencia />} />
+            <Route path="/guardadas" element={<ConvocatoriasGuardadas />} />
+            <Route path="/convocatorias/:id/postular" element={<PostulacionModal />} />
+            <Route path="/postulaciones" element={<MisPostulaciones />} />
+            <Route path="/postulaciones/:id" element={<DetallePostulacion />} />
+            <Route path="/postulaciones/:id/confirmacion" element={<ConfirmacionPostulacion />} />
+          </Route>
 
-          {/* Rutas del Capítulo 7 */}
-          <Route path="/admin/login" element={<InicioSesionAdmin />} />
-          <Route path="/admin/metricas" element={<TableroMetricas />} />
-          <Route path="/admin/usuarios" element={<GestionUsuarios />} />
-          <Route path="/admin/usuario/detalle" element={<DetalleUsuario />} />
+          {/* ── Estudiante (su propia vista) o empresa ── */}
+          <Route element={<RutaProtegida roles={['ESTUDIANTE', 'EMPRESA']} />}>
+            <Route path="/estudiantes/:id" element={<VistaPublicaPerfil />} />
+          </Route>
 
-          {/* Ruta por defecto para errores 404 */}
+          {/* ── Empresa ── */}
+          <Route element={<RutaProtegida roles={['EMPRESA']} />}>
+            <Route path="/empresa/perfil" element={<PerfilEmpresa />} />
+            <Route path="/empresa/editar-perfil" element={<EditarPerfilEmpresa />} />
+            <Route path="/empresa/convocatorias" element={<MisConvocatorias />} />
+            <Route path="/empresa/convocatorias/nueva" element={<NuevaConvocatoria />} />
+            <Route path="/empresa/convocatorias/:id/editar" element={<NuevaConvocatoria />} />
+            <Route path="/empresa/convocatorias/:id/postulantes" element={<BandejaPostulantes />} />
+            <Route path="/empresa/postulaciones/:id" element={<PerfilPostulante />} />
+          </Route>
+
+          {/* Rutas antiguas de la primera entrega */}
+          <Route path="/empresa/nueva-convocatoria" element={<Navigate to="/empresa/convocatorias/nueva" replace />} />
+
+          {/* 404 */}
           <Route path="*" element={<Error404 />} />
         </Routes>
       </main>
