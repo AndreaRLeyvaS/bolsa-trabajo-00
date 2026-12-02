@@ -1,263 +1,253 @@
-// HU-4 · 4.1 Catálogo de convocatorias vigentes — GET /api/catalogo
-// Los filtros viven en la URL (?carreras=...&modalidad=...): se pueden compartir y
-// el botón "atrás" del navegador los conserva.
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { catalogoApi } from '../../api/catalogo.api';
-import { useAuth } from '../../context/AuthContext';
-import { useCatalogos } from '../../context/CatalogosContext';
-import { useCarga } from '../../hooks/useCarga';
-import { soles } from '../../utils/formato';
-import {
-  Pagina, Cargando, ErrorCarga, EstadoVacio, TarjetaConvocatoria, Paginacion, tarjeta, claseInput, botonPrimario,
-} from '../../componentes/comunes';
-import BotonGuardar from '../../componentes/BotonGuardar';
+import { Link } from 'react-router-dom';
 
+/*
+  HU-4 · 4.1 Catálogo de convocatorias (rol: ESTUDIANTE)
+  Mockup: páginas 27 (con resultados) y 28 (sin resultados y carga con esqueletos).
+  Entrega 1: solo diseño. No hay estado ni filtros que funcionen; lo único
+  "vivo" son los Link que llevan a otras páginas.
+*/
+
+// Datos de ejemplo (los mismos 8 avisos del mockup).
+const convocatorias = [
+  { id: 1, iniciales: 'AP', puesto: 'Practicante de Desarrollo de Software', empresa: 'Consultora Andes Perú', sector: 'Consultoría', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'San Isidro', subvencion: 'S/ 1,850.00', cierre: '30/09/2026', cierraPronto: false },
+  { id: 2, iniciales: 'BM', puesto: 'Practicante de Data Analytics', empresa: 'Banco Marítimo del Sur', sector: 'Banca y finanzas', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Tiempo completo', distrito: 'Miraflores', subvencion: 'S/ 2,100.00', cierre: '24/09/2026', cierraPronto: false },
+  { id: 3, iniciales: 'NT', puesto: 'Practicante de Soporte TI', empresa: 'Nexolink Telecom', sector: 'Telecomunicaciones', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'San Isidro', subvencion: 'S/ 1,450.00', cierre: '22/09/2026', cierraPronto: false },
+  { id: 4, iniciales: 'SV', puesto: 'Practicante de Desarrollo Backend', empresa: 'Software Vilcanota', sector: 'Tecnología', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'Miraflores', subvencion: 'S/ 1,900.00', cierre: '20/09/2026', cierraPronto: false },
+  { id: 5, iniciales: 'RT', puesto: 'Practicante de Inteligencia de Negocios', empresa: 'Retail Terravista', sector: 'Retail', carrera: 'Ing. Industrial', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'San Isidro', subvencion: 'S/ 1,700.00', cierre: '18/09/2026', cierraPronto: false },
+  { id: 6, iniciales: 'SH', puesto: 'Practicante de Aseguramiento de Calidad', empresa: 'Salud Huascarán', sector: 'Salud', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'San Isidro', subvencion: 'S/ 1,500.00', cierre: '16/09/2026', cierraPronto: false },
+  { id: 7, iniciales: 'MI', puesto: 'Practicante de Automatización de Procesos', empresa: 'Minera Illariy', sector: 'Minería', carrera: 'Ing. Industrial', modalidad: 'Híbrido', jornada: 'Tiempo completo', distrito: 'Miraflores', subvencion: 'S/ 2,300.00', cierre: '14/09/2026', cierraPronto: false },
+  { id: 8, iniciales: 'CP', puesto: 'Practicante de Arquitectura de Datos', empresa: 'Consumo Pacífico', sector: 'Consumo masivo', carrera: 'Ing. de Sistemas', modalidad: 'Híbrido', jornada: 'Medio tiempo', distrito: 'San Isidro', subvencion: 'S/ 1,600.00', cierre: '12/09/2026', cierraPronto: true },
+];
+
+const carreras = [
+  { nombre: 'Ingeniería de Sistemas', total: 38, marcada: true },
+  { nombre: 'Ingeniería Industrial', total: 26, marcada: false },
+  { nombre: 'Administración', total: 21, marcada: false },
+  { nombre: 'Marketing', total: 15, marcada: false },
+];
+
+const filtrosActivos = ['Ingeniería de Sistemas', 'Híbrido', 'San Isidro, Miraflores', 'Desde S/ 1,400.00'];
+
+// Estilo repetido de las etiquetas de campo (12/16 · 600 · mayúsculas).
 const etiqueta = 'text-[12px] leading-4 font-semibold uppercase tracking-[0.06em] text-[#16212B]';
-const MAX_SUBV = 3000;
 
-const leerLista = (params, clave) => (params.get(clave) ? params.get(clave).split(',') : []);
+// Tarjeta de una convocatoria. Recibe los datos por props.
+function TarjetaConvocatoria({ conv }) {
+  return (
+    <article className="bg-white border border-[#DCE3EA] rounded-md shadow-[0_1px_2px_rgba(18,58,95,0.06)] px-5 py-3 flex gap-4">
+      <div className="w-10 h-10 shrink-0 rounded-md bg-[#E6EEF5] text-[#123A5F] text-[13px] font-bold flex items-center justify-center">
+        {conv.iniciales}
+      </div>
+
+      <div className="flex-1">
+        <div className="flex items-center gap-3">
+          <Link to="/convocatorias/detalle" className="text-[16px] leading-6 font-semibold text-[#123A5F] hover:underline">
+            {conv.puesto}
+          </Link>
+          {conv.cierraPronto && (
+            <span className="bg-[#F8EFDE] text-[#B7791F] text-[13px] font-semibold px-2.5 py-0.5 rounded">
+              Cierra en 5 días
+            </span>
+          )}
+        </div>
+        <p className="text-[15px] leading-[22px] text-[#16212B] mt-0.5">
+          {conv.empresa} · {conv.sector}
+        </p>
+        <div className="flex items-end justify-between mt-0.5">
+          <p className="text-[14px] leading-5 text-[#67757F]">
+            {conv.carrera} · {conv.modalidad} · {conv.jornada} · {conv.distrito}
+          </p>
+          <p className="text-[14px] text-[#67757F] whitespace-nowrap">
+            <span className="text-[18px] font-bold text-[#16212B] tabular-nums mr-3">{conv.subvencion}</span>
+            Cierra {conv.cierre}
+          </p>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function CatalogoConvocatorias() {
-  const { usuario, cargando: cargandoSesion } = useAuth();
-  const { modalidades, jornadas, etiqueta: textoDe } = useCatalogos();
-  const [params, setParams] = useSearchParams();
-  const [avisoCarrera, setAvisoCarrera] = useState(null);
-  const [verTodasCarreras, setVerTodasCarreras] = useState(false);
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false); // solo en pantallas chicas
-  const [texto, setTexto] = useState(params.get('q') ?? '');
-  const aplicado = useRef(false);
-
-  const filtros = {
-    q: params.get('q') ?? '',
-    carreras: leerLista(params, 'carreras'),
-    modalidad: leerLista(params, 'modalidad'),
-    jornada: leerLista(params, 'jornada'),
-    distritos: leerLista(params, 'distritos'),
-    subvencionMin: Number(params.get('subvencionMin') ?? 0),
-    orden: params.get('orden') ?? 'recientes',
-    pagina: Number(params.get('pagina') ?? 1),
-  };
-
-  // Cambia uno o varios filtros y vuelve a la página 1
-  const actualizar = (cambios, { conservarPagina = false } = {}) => {
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(cambios)) {
-      if (v === '' || v === 0 || v === null || (Array.isArray(v) && v.length === 0)) p.delete(k);
-      else p.set(k, Array.isArray(v) ? v.join(',') : String(v));
-    }
-    if (!conservarPagina) p.delete('pagina');
-    setParams(p);
-  };
-
-  // Filtro por defecto: la carrera del estudiante (informado y modificable)
-  useEffect(() => {
-    if (cargandoSesion || aplicado.current) return;
-    aplicado.current = true;
-    const carrera = usuario?.estudiante?.carrera;
-    if (usuario?.rol === 'ESTUDIANTE' && carrera && !params.has('carreras')) {
-      setAvisoCarrera(carrera);
-      actualizar({ carreras: [carrera] }, { conservarPagina: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuario, cargandoSesion]);
-
-  // Búsqueda por texto con una pequeña espera
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (texto.trim() !== filtros.q) actualizar({ q: texto.trim() });
-    }, 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texto]);
-
-  const clave = params.toString();
-  const { datos, cargando, error, recargar } = useCarga(() => catalogoApi.buscar({ ...filtros, porPagina: 8 }), [clave]);
-
-  const alternar = (lista, valor, campo) =>
-    actualizar({ [campo]: lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor] });
-
-  // Chips de filtros activos (cada uno se puede quitar)
-  const activos = [
-    ...(filtros.q ? [{ texto: `"${filtros.q}"`, quitar: () => { setTexto(''); actualizar({ q: '' }); } }] : []),
-    ...filtros.carreras.map((c) => ({ texto: textoDe('carreras', c), quitar: () => alternar(filtros.carreras, c, 'carreras') })),
-    ...filtros.modalidad.map((m) => ({ texto: textoDe('modalidades', m), quitar: () => alternar(filtros.modalidad, m, 'modalidad') })),
-    ...filtros.jornada.map((j) => ({ texto: textoDe('jornadas', j), quitar: () => alternar(filtros.jornada, j, 'jornada') })),
-    ...filtros.distritos.map((d) => ({ texto: d, quitar: () => alternar(filtros.distritos, d, 'distritos') })),
-    ...(filtros.subvencionMin ? [{ texto: `Desde ${soles(filtros.subvencionMin)}`, quitar: () => actualizar({ subvencionMin: 0 }) }] : []),
-  ];
-
-  const limpiar = () => {
-    setTexto('');
-    setAvisoCarrera(null);
-    setParams(new URLSearchParams(filtros.orden !== 'recientes' ? { orden: filtros.orden } : {}));
-  };
-
-  const facetas = datos?.facetas;
-  const carrerasVisibles = facetas ? (verTodasCarreras ? facetas.carreras : facetas.carreras.slice(0, 5)) : [];
-
-  const irAPagina = (p) => {
-    actualizar({ pagina: p > 1 ? p : '' }, { conservarPagina: true });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   return (
-    <Pagina>
-      {/* En celular los filtros se abren con este botón */}
-      <button
-        type="button"
-        onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
-        aria-expanded={filtrosAbiertos}
-        aria-controls="panel-filtros"
-        className={`${tarjeta} mb-4 flex w-full items-center justify-between px-4 py-3 text-[15px] font-semibold text-[#123A5F] lg:hidden`}
-      >
-        <span>Filtros{activos.length > 0 ? ` (${activos.length})` : ''}</span>
-        <span aria-hidden="true" className="text-xs">{filtrosAbiertos ? '▲' : '▼'}</span>
-      </button>
+    <div className="bg-[#F7F9FB] text-[#16212B] pt-2 pb-16">
+      <div className="max-w-[1200px] mx-auto flex items-start gap-[25px]">
 
-      <div className="flex flex-col lg:flex-row items-start gap-6">
-        {/* ===== FILTROS ===== */}
-        <aside id="panel-filtros" className={`${tarjeta} ${filtrosAbiertos ? 'block' : 'hidden'} lg:block w-full lg:w-[295px] shrink-0 px-4 pt-4 pb-5`}>
+        {/* ===== COLUMNA IZQUIERDA: FILTROS (295 px) ===== */}
+        <aside className="w-[295px] shrink-0 bg-white border border-[#DCE3EA] rounded-md shadow-[0_1px_2px_rgba(18,58,95,0.06)] px-4 pt-4 pb-5">
           <div className="flex items-center justify-between">
             <h2 className="text-[20px] leading-7 font-semibold text-[#123A5F]">Filtros</h2>
-            {activos.length > 0 && <button onClick={limpiar} className="text-[13px] font-semibold text-[#123A5F] hover:underline">Limpiar todo</button>}
+            <button className="text-[13px] font-semibold text-[#123A5F] hover:underline">Limpiar todo</button>
           </div>
 
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar puesto o empresa" aria-label="Buscar puesto o empresa" className={`${claseInput()} mt-4`} />
+          {/* Buscador */}
+          <div className="mt-4 h-[43px] border border-[#DCE3EA] rounded-md flex items-center gap-2 px-3">
+            <span className="w-[14px] h-[14px] rounded-full border border-[#67757F] shrink-0"></span>
+            <input type="text" placeholder="Buscar puesto o empresa" className="w-full text-[14px] text-[#16212B] placeholder-[#67757F] outline-none" />
+          </div>
 
+          {/* Carrera: preseleccionada según el perfil del estudiante */}
           <h3 className={`${etiqueta} mt-4`}>Carrera</h3>
-          {avisoCarrera && filtros.carreras.includes(avisoCarrera) && (
-            <div className="mt-2 bg-[#E6EEF5] rounded-md px-3 py-2.5 flex gap-2 text-[13px] leading-[18px] text-[#123A5F]">
-              <span className="font-bold">i</span>
-              <p>Preseleccionamos {textoDe('carreras', avisoCarrera)}, tu carrera. Puedes quitarla o agregar otras.</p>
-            </div>
-          )}
+          <div className="mt-2 bg-[#E6EEF5] rounded-md px-3 py-2.5 flex gap-2 text-[13px] leading-[18px] text-[#123A5F]">
+            <span className="font-bold">i</span>
+            <p>Preseleccionamos Ingeniería de Sistemas, tu carrera. Puedes agregar otras.</p>
+          </div>
           <div className="mt-2.5 space-y-2">
-            {carrerasVisibles.map((c) => (
-              <label key={c.valor} className="flex items-center justify-between cursor-pointer">
+            {carreras.map((c) => (
+              <label key={c.nombre} className="flex items-center justify-between cursor-pointer">
                 <span className="flex items-center gap-2.5">
-                  <input type="checkbox" checked={filtros.carreras.includes(c.valor)} onChange={() => alternar(filtros.carreras, c.valor, 'carreras')} className="w-[17px] h-[17px] accent-[#123A5F]" />
-                  <span className="text-[14px] text-[#16212B]">{c.etiqueta}</span>
+                  <input type="checkbox" defaultChecked={c.marcada} className="w-[17px] h-[17px] accent-[#123A5F]" />
+                  <span className={`text-[14px] text-[#16212B] ${c.marcada ? 'font-medium' : ''}`}>{c.nombre}</span>
                 </span>
                 <span className="text-[13px] text-[#67757F] tabular-nums">{c.total}</span>
               </label>
             ))}
           </div>
-          {facetas && facetas.carreras.length > 5 && (
-            <button onClick={() => setVerTodasCarreras(!verTodasCarreras)} className="mt-2 text-[13px] font-semibold text-[#123A5F] hover:underline">
-              {verTodasCarreras ? 'Ver menos' : `Ver las ${facetas.carreras.length} carreras`}
-            </button>
-          )}
+          <button className="mt-2 text-[13px] font-semibold text-[#123A5F] hover:underline">Ver las 10 carreras</button>
 
           <hr className="my-4 border-[#DCE3EA]" />
 
+          {/* Modalidad (Híbrido seleccionado) */}
           <h3 className={etiqueta}>Modalidad</h3>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {modalidades.map((m) => {
-              const on = filtros.modalidad.includes(m.valor);
-              return (
-                <button key={m.valor} aria-pressed={on} onClick={() => alternar(filtros.modalidad, m.valor, 'modalidad')}
-                  className={`h-[30px] px-2.5 rounded text-[13px] font-semibold ${on ? 'bg-[#E6EEF5] text-[#123A5F]' : 'border border-[#DCE3EA] text-[#16212B]'}`}>
-                  {m.etiqueta}
-                </button>
-              );
-            })}
+          <div className="mt-2.5 flex gap-2">
+            <button className="h-[30px] px-2.5 rounded bg-[#E6EEF5] text-[13px] font-semibold text-[#123A5F]">Híbrido</button>
+            <button className="h-[30px] px-2.5 rounded border border-[#DCE3EA] text-[13px] font-medium text-[#16212B]">Presencial</button>
+            <button className="h-[30px] px-2.5 rounded border border-[#DCE3EA] text-[13px] font-medium text-[#16212B]">Remoto</button>
           </div>
 
+          {/* Jornada */}
           <h3 className={`${etiqueta} mt-4`}>Jornada</h3>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {jornadas.map((j) => {
-              const on = filtros.jornada.includes(j.valor);
-              return (
-                <button key={j.valor} aria-pressed={on} onClick={() => alternar(filtros.jornada, j.valor, 'jornada')}
-                  className={`h-[30px] px-2.5 rounded text-[13px] font-semibold ${on ? 'bg-[#E6EEF5] text-[#123A5F]' : 'border border-[#DCE3EA] text-[#16212B]'}`}>
-                  {j.etiqueta}
-                </button>
-              );
-            })}
+          <div className="mt-2.5 flex gap-2">
+            <button className="h-[30px] px-2.5 rounded border border-[#DCE3EA] text-[13px] font-medium text-[#16212B]">Medio tiempo</button>
+            <button className="h-[30px] px-2.5 rounded border border-[#DCE3EA] text-[13px] font-medium text-[#16212B]">Tiempo completo</button>
           </div>
 
+          {/* Distrito */}
           <h3 className={`${etiqueta} mt-4`}>Distrito</h3>
-          <div className="mt-2.5 space-y-1.5 max-h-40 overflow-y-auto">
-            {(facetas?.distritos ?? []).map((d) => (
-              <label key={d} className="flex items-center gap-2.5 text-[14px] cursor-pointer">
-                <input type="checkbox" checked={filtros.distritos.includes(d)} onChange={() => alternar(filtros.distritos, d, 'distritos')} className="w-[17px] h-[17px] accent-[#123A5F]" />
-                {d}
-              </label>
+          <select defaultValue="sanisidro-miraflores" className="mt-2.5 w-full h-[43px] border border-[#DCE3EA] rounded-md px-3 text-[14px] text-[#16212B] bg-white">
+            <option value="sanisidro-miraflores">San Isidro, Miraflores</option>
+            <option value="surco">Surco</option>
+            <option value="lince">Lince</option>
+          </select>
+
+          {/* Subvención mínima: barra dibujada con relative + absolute (S2) */}
+          <h3 className={`${etiqueta} mt-4`}>Subvención mínima</h3>
+          <div className="relative mt-5 h-[5px] rounded-full bg-[#DCE3EA]">
+            <div className="absolute left-0 top-0 h-[5px] w-[46%] rounded-full bg-[#123A5F]"></div>
+            <div className="absolute left-[46%] top-1/2 -translate-x-1/2 -translate-y-1/2 w-[19px] h-[19px] rounded-full bg-white border-2 border-[#123A5F]"></div>
+          </div>
+          <p className="mt-4 text-[13px] text-[#67757F]">Desde S/ 1,400.00</p>
+
+          {/* Solo convocatorias vigentes (interruptor encendido) */}
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-[14px] font-medium text-[#16212B]">Solo convocatorias vigentes</span>
+            <span className="relative w-[46px] h-[22px] rounded-full bg-[#123A5F]">
+              <span className="absolute right-[3px] top-[3px] w-4 h-4 rounded-full bg-white"></span>
+            </span>
+          </div>
+        </aside>
+
+        {/* ===== COLUMNA DERECHA: RESULTADOS ===== */}
+        <section className="flex-1">
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="text-[28px] leading-8 font-semibold text-[#16212B]">Convocatorias vigentes</h1>
+              <p className="mt-1.5 text-[15px] text-[#67757F]">38 resultados para Ingeniería de Sistemas</p>
+            </div>
+            <div className="flex items-center gap-3 mt-1.5">
+              <span className="text-[14px] text-[#67757F]">Ordenar por</span>
+              <select defaultValue="cierre" className="w-[176px] h-[43px] border border-[#DCE3EA] rounded-md px-3 text-[14px] font-medium text-[#16212B] bg-white">
+                <option value="cierre">Cierre más próximo</option>
+                <option value="publicacion">Más recientes</option>
+                <option value="subvencion">Mayor subvención</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Filtros activos (chips con ✕) */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {filtrosActivos.map((f) => (
+              <span key={f} className="h-[30px] px-2.5 rounded bg-[#E6EEF5] text-[13px] font-medium text-[#123A5F] flex items-center gap-2">
+                {f} <button className="text-[11px]">✕</button>
+              </span>
             ))}
           </div>
 
-          <h3 className={`${etiqueta} mt-4`}>Subvención mínima</h3>
-          <input
-            type="range"
-            min={0}
-            max={MAX_SUBV}
-            step={100}
-            value={filtros.subvencionMin}
-            onChange={(e) => actualizar({ subvencionMin: Number(e.target.value) })}
-            className="mt-3 w-full accent-[#123A5F]"
-            aria-label="Subvención mínima"
-          />
-          <p className="mt-1 text-[13px] text-[#67757F]">{filtros.subvencionMin ? `Desde ${soles(filtros.subvencionMin)}` : 'Cualquier monto'}</p>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFiltrosAbiertos(false);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`${botonPrimario} mt-5 w-full lg:hidden`}
-          >
-            Ver {datos ? datos.total : ''} {datos?.total === 1 ? 'resultado' : 'resultados'}
-          </button>
-        </aside>
-
-        {/* ===== RESULTADOS ===== */}
-        <section className="flex-1 min-w-0 w-full">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-[28px] leading-9 font-bold text-[#123A5F]">Convocatorias vigentes</h1>
-              <p className="mt-1 text-[15px] text-[#67757F]">{datos ? `${datos.total} ${datos.total === 1 ? 'resultado' : 'resultados'}` : ' '}</p>
-            </div>
-            <label className="flex items-center gap-3 text-[14px] text-[#67757F]">
-              <span className="whitespace-nowrap">Ordenar por</span>
-              <select value={filtros.orden} onChange={(e) => actualizar({ orden: e.target.value === 'recientes' ? '' : e.target.value })} className={`${claseInput()} w-[190px] font-semibold`}>
-                <option value="recientes">Más recientes</option>
-                <option value="cierre">Cierre más próximo</option>
-                <option value="subvencion">Mayor subvención</option>
-              </select>
-            </label>
+          {/* Listado de convocatorias */}
+          <div className="mt-3 space-y-2">
+            {convocatorias.map((conv) => (
+              <TarjetaConvocatoria key={conv.id} conv={conv} />
+            ))}
           </div>
 
-          {activos.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {activos.map((a) => (
-                <span key={a.texto} className="h-8 pl-2.5 pr-1.5 rounded bg-[#E6EEF5] text-[13px] font-semibold text-[#123A5F] flex items-center gap-1.5">
-                  {a.texto}
-                  <button onClick={a.quitar} aria-label={`Quitar ${a.texto}`} className="px-1 hover:text-[#B4322B]">✕</button>
-                </span>
-              ))}
+          {/* Paginación */}
+          <div className="mt-5 flex items-center justify-between">
+            <p className="text-[14px] text-[#67757F]">Mostrando 1–8 de 38 convocatorias</p>
+            <div className="flex items-center gap-1.5 text-[14px] font-medium">
+              <button disabled className="h-[33px] px-3 bg-white border border-[#DCE3EA] rounded text-[#A3B0BA]">Anterior</button>
+              <button className="h-[33px] w-[33px] rounded bg-[#123A5F] text-white">1</button>
+              <button className="h-[33px] w-[33px] bg-white border border-[#DCE3EA] rounded text-[#16212B]">2</button>
+              <button className="h-[33px] w-[33px] bg-white border border-[#DCE3EA] rounded text-[#16212B]">3</button>
+              <button className="h-[33px] px-3 bg-white border border-[#DCE3EA] rounded text-[#16212B]">Siguiente</button>
             </div>
-          )}
-
-          <div className="mt-4 space-y-3">
-            {cargando && <Cargando texto="Buscando convocatorias..." />}
-            {error && <ErrorCarga error={error} alReintentar={recargar} />}
-            {datos && !cargando && datos.items.length === 0 && (
-              <EstadoVacio
-                titulo="No encontramos convocatorias con esos filtros"
-                texto="Prueba quitando algún filtro o buscando con otras palabras."
-                accion={activos.length > 0 && <button onClick={limpiar} className={botonPrimario}>Limpiar filtros</button>}
-              />
-            )}
-            {datos && !cargando && datos.items.map((c) => <TarjetaConvocatoria key={c.id} conv={c} accion={<BotonGuardar conv={c} />} />)}
           </div>
-
-          {datos && !cargando && (
-            <Paginacion pagina={datos.pagina} totalPaginas={datos.totalPaginas} alCambiar={irAPagina} />
-          )}
         </section>
       </div>
-    </Pagina>
+
+      {/* ===== PIEZAS SUELTAS (mockup pág. 28) =====
+          Solo cambia la columna de resultados; se muestran aquí debajo
+          porque en esta entrega no hay lógica para alternarlas. */}
+      <div className="max-w-[1200px] mx-auto mt-16 grid grid-cols-2 gap-10">
+
+        {/* Sin resultados */}
+        <div>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#67757F]">Pieza suelta · Sin resultados</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="h-[30px] px-2.5 rounded bg-[#E6EEF5] text-[13px] font-medium text-[#123A5F] flex items-center gap-2">«arquitectura naval» <button className="text-[11px]">✕</button></span>
+            <span className="h-[30px] px-2.5 rounded bg-[#E6EEF5] text-[13px] font-medium text-[#123A5F] flex items-center gap-2">Remoto <button className="text-[11px]">✕</button></span>
+            <span className="h-[30px] px-2.5 rounded bg-[#E6EEF5] text-[13px] font-medium text-[#123A5F] flex items-center gap-2">Desde S/ 2,400.00 <button className="text-[11px]">✕</button></span>
+            <button className="ml-2 text-[13px] font-semibold text-[#123A5F]">Limpiar todo</button>
+          </div>
+          <div className="mt-3.5 bg-white border border-[#DCE3EA] rounded-md shadow-[0_1px_2px_rgba(18,58,95,0.06)] px-8 py-14 text-center">
+            <div className="w-[60px] h-[60px] mx-auto rounded-full bg-[#E6EEF5] text-[#123A5F] text-[24px] font-bold flex items-center justify-center">?</div>
+            <h2 className="mt-4 text-[20px] leading-7 font-semibold text-[#16212B]">Ninguna convocatoria coincide con tus filtros</h2>
+            <p className="mt-3 max-w-[400px] mx-auto text-[15px] leading-[22px] text-[#67757F]">
+              Prueba con otro término, baja la subvención mínima o agrega más carreras y modalidades.
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button className="h-[46px] px-5 rounded-md bg-[#123A5F] text-white text-[15px] font-semibold hover:bg-[#0C2A46]">Quitar todos los filtros</button>
+              <Link to="/convocatorias" className="h-[46px] px-5 rounded-md border border-[#DCE3EA] bg-white text-[#16212B] text-[15px] font-semibold flex items-center">Ver todas las convocatorias</Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Cargando con esqueletos (sin animación) */}
+        <div>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#67757F]">Pieza suelta · Cargando con esqueletos</p>
+          <div className="mt-4 flex items-center gap-3">
+            <div className="w-[210px] h-[14px] rounded bg-[#E3E9EE]"></div>
+            <div className="w-[120px] h-3 rounded bg-[#EDF1F4]"></div>
+          </div>
+          <div className="mt-3 space-y-3">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-[105px] bg-white border border-[#DCE3EA] rounded-md px-5 py-[19px] flex gap-4">
+                <div className="w-[52px] h-[52px] rounded-md bg-[#E3E9EE] shrink-0"></div>
+                <div className="flex-1">
+                  <div className="w-[80%] h-4 rounded bg-[#E3E9EE]"></div>
+                  <div className="mt-2 w-[52%] h-3 rounded bg-[#EDF1F4]"></div>
+                  <div className="mt-2 flex gap-1.5">
+                    <div className="w-[86px] h-[22px] rounded bg-[#EDF1F4]"></div>
+                    <div className="w-[110px] h-[22px] rounded bg-[#EDF1F4]"></div>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end justify-center gap-2">
+                  <div className="w-20 h-4 rounded bg-[#E3E9EE]"></div>
+                  <div className="w-16 h-3 rounded bg-[#EDF1F4]"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

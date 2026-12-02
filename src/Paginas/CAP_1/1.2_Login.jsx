@@ -1,11 +1,8 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth, RUTA_INICIO } from '../../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
 
 export default function Login() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { login } = useAuth();
 
   // Estados del formulario (Formulario controlado)
   const [correo, setCorreo] = useState('');
@@ -15,44 +12,40 @@ export default function Login() {
   // Estados para las piezas sueltas de la pantalla 1.2
   const [cargando, setCargando] = useState(false);
   const [errorCredenciales, setErrorCredenciales] = useState(false);
-  const [errorCamposVacios, setErrorCamposVacios] = useState(0); // cuántos campos faltan
-  const [intentosRestantes, setIntentosRestantes] = useState(null);
-  const [errorGeneral, setErrorGeneral] = useState('');
+  const [errorCamposVacios, setErrorCamposVacios] = useState(false);
+  const [intentosRestantes, setIntentosRestantes] = useState(5);
 
   // Manejador del envío del formulario
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
 
     // Limpiar estados de error previos
     setErrorCredenciales(false);
-    setErrorCamposVacios(0);
-    setErrorGeneral('');
+    setErrorCamposVacios(false);
 
     // 1. Pieza suelta: Campo vacío
-    const vacios = [correo, contrasena].filter((v) => !v.trim()).length;
-    if (vacios > 0) {
-      setErrorCamposVacios(vacios);
+    if (!correo.trim() || !contrasena.trim()) {
+      setErrorCamposVacios(true);
       return;
     }
 
     // 2. Pieza suelta: Botón en carga
     setCargando(true);
-    try {
-      const usuario = await login(correo.trim(), contrasena);
-      // Redirección según el rol (o a la página que intentaba abrir)
-      navigate(location.state?.desde ?? RUTA_INICIO[usuario.rol], { replace: true });
-    } catch (error) {
-      if (error.status === 401) {
+
+    setTimeout(() => {
+      setCargando(false);
+
+      // Simulación de autenticación y redirección según rol
+      if (correo.endsWith('@aloe.ulima.edu.pe') && contrasena === '123456') {
+        navigate('/estudiante/perfil');
+      } else if (correo.endsWith('@andesperu.com.pe') && contrasena === '123456') {
+        navigate('/empresa/perfil');
+      } else {
         // 3. Pieza suelta: Error de credenciales
         setErrorCredenciales(true);
-        setIntentosRestantes(error.datos.intentosRestantes ?? null);
-      } else {
-        // 403 cuenta bloqueada, 423 bloqueo temporal, 0 sin conexión, 500...
-        setErrorGeneral(error.message);
+        setIntentosRestantes((prev) => (prev > 0 ? prev - 1 : 0));
       }
-    } finally {
-      setCargando(false);
-    }
+    }, 1500);
   };
 
   return (
@@ -86,33 +79,17 @@ export default function Login() {
             Usa tu correo institucional o el correo de tu empresa.
           </p>
 
-          {/* Llegó desde una página que pide sesión (o su sesión venció) */}
-          {location.state?.desde && !errorCredenciales && !errorGeneral && (
-            <div className="mt-4 rounded-md border border-[#123A5F]/30 bg-[#E6EEF5] p-3 text-xs text-[#123A5F]">
-              Inicia sesión para continuar. Te llevaremos a la página que querías ver.
-            </div>
-          )}
-
           {/* PIEZA SUELTA: MENSAJE DE ERROR DE CREDENCIALES */}
           {errorCredenciales && (
             <div className="mt-4 rounded-md border border-[#B4322B] bg-[#B4322B]/10 p-3 text-xs text-[#B4322B]">
-              Correo o contraseña incorrectos.
-              {intentosRestantes !== null &&
-                ` Te quedan ${intentosRestantes} intentos antes del bloqueo temporal.`}
-            </div>
-          )}
-
-          {/* Cuenta bloqueada, bloqueo temporal o servidor caído */}
-          {errorGeneral && (
-            <div className="mt-4 rounded-md border border-[#B4322B] bg-[#B4322B]/10 p-3 text-xs text-[#B4322B]">
-              {errorGeneral}
+              Correo o contraseña incorrectos. Te quedan {intentosRestantes} intentos antes del bloqueo temporal.
             </div>
           )}
 
           {/* PIEZA SUELTA: MENSAJE DE CAMPOS VACÍOS */}
-          {errorCamposVacios > 0 && (
+          {errorCamposVacios && (
             <div className="mt-4 rounded-md border border-[#B7791F] bg-[#B7791F]/10 p-3 text-xs text-[#B7791F]">
-              Completa {errorCamposVacios === 1 ? 'el campo vacío' : 'los 2 campos'} para continuar.
+              Completa 2 campos para continuar.
             </div>
           )}
 
@@ -134,14 +111,14 @@ export default function Login() {
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
                 autoComplete="username"
-                placeholder="tucodigo@aloe.ulima.edu.pe"
+                placeholder="mariana.quispe@aloe.ulima.edu.pe"
                 className={`h-12 w-full rounded-md border px-3 text-sm text-[#16212B] outline-none transition-colors ${
-                  errorCamposVacios > 0 && !correo
+                  errorCamposVacios && !correo
                     ? 'border-[#B4322B] focus:border-[#B4322B]'
                     : 'border-[#DCE3EA] focus:border-[#123A5F]'
                 } ${cargando ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
               />
-              {errorCamposVacios > 0 && !correo && (
+              {errorCamposVacios && !correo && (
                 <span className="mt-1 block text-xs text-[#B4322B]">Ingresa tu correo.</span>
               )}
             </div>
@@ -157,7 +134,7 @@ export default function Login() {
 
               <div
                 className={`flex items-center rounded-md border transition-colors ${
-                  errorCamposVacios > 0 && !contrasena
+                  errorCamposVacios && !contrasena
                     ? 'border-[#B4322B] focus-within:border-[#B4322B]'
                     : 'border-[#DCE3EA] focus-within:border-[#123A5F]'
                 }`}
@@ -170,7 +147,7 @@ export default function Login() {
                   value={contrasena}
                   onChange={(e) => setContrasena(e.target.value)}
                   autoComplete="current-password"
-                  placeholder="Ingresa tu contraseña"
+                  placeholder="••••••••••"
                   className={`h-12 min-w-0 flex-1 rounded-md px-3 text-sm text-[#16212B] outline-none ${
                     cargando ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'
                   }`}
@@ -185,7 +162,7 @@ export default function Login() {
                   {mostrarPassword ? 'Ocultar' : 'Mostrar'}
                 </button>
               </div>
-              {errorCamposVacios > 0 && !contrasena && (
+              {errorCamposVacios && !contrasena && (
                 <span className="mt-1 block text-xs text-[#B4322B]">Ingresa tu contraseña.</span>
               )}
             </div>

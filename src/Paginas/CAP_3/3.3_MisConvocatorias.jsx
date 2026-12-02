@@ -1,167 +1,528 @@
-// HU-3 · 3.3 Mis convocatorias: filtro por estado, búsqueda, n.º de postulantes y acciones del ciclo de vida
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { empresaApi } from '../../api/empresa.api';
-import { useCarga } from '../../hooks/useCarga';
-import { fecha, textoCierre } from '../../utils/formato';
-import {
-  Pagina, TituloPagina, Cargando, ErrorCarga, EstadoVacio, EtiquetaEstado, DialogoConfirmacion, tarjeta,
-  botonPrimario, claseInput, useAviso,
-} from '../../componentes/comunes';
-
-const PESTANAS = [
-  { valor: '', texto: 'Todas' },
-  { valor: 'PUBLICADA', texto: 'Publicadas' },
-  { valor: 'BORRADOR', texto: 'Borradores' },
-  { valor: 'CERRADA', texto: 'Cerradas' },
-];
-
-// Qué pide confirmación y con qué texto
-const ACCIONES = {
-  publicar: { titulo: '¿Publicar convocatoria?', texto: 'Será visible en el catálogo y los estudiantes podrán postular.', boton: 'Publicar' },
-  cerrar: { titulo: '¿Cerrar convocatoria?', texto: 'Dejará de recibir postulaciones. Esta acción no se puede deshacer.', boton: 'Cerrar', peligro: true },
-  eliminar: { titulo: '¿Eliminar borrador?', texto: 'El borrador se eliminará definitivamente.', boton: 'Eliminar', peligro: true },
-};
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 export default function MisConvocatorias() {
-  const navigate = useNavigate();
-  const avisar = useAviso();
-  const [estado, setEstado] = useState('');
-  const [texto, setTexto] = useState('');
-  const [q, setQ] = useState('');
-  const [pendiente, setPendiente] = useState(null); // { tipo, conv }
-  const [procesando, setProcesando] = useState(false);
+  const [modalCierre, setModalCierre] = useState(false);
+  const [verFiltrosActivos, setVerFiltrosActivos] = useState(false);
+  const [sinConvocatorias, setSinConvocatorias] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
+  const [estadoSeleccionado, setEstadoSeleccionado] = useState('Todas');
+  const [seleccionada, setSeleccionada] = useState(null);
 
-  // Búsqueda con una pequeña espera para no llamar a la API en cada tecla
-  useEffect(() => {
-    const t = setTimeout(() => setQ(texto.trim()), 350);
-    return () => clearTimeout(t);
-  }, [texto]);
-
-  const { datos: lista, cargando, error, recargar } = useCarga(() => empresaApi.misConvocatorias({ estado, q }), [estado, q]);
-
-  const confirmar = async () => {
-    const { tipo, conv } = pendiente;
-    setProcesando(true);
-    try {
-      if (tipo === 'publicar') await empresaApi.cambiarEstado(conv.id, 'PUBLICADA');
-      if (tipo === 'cerrar') await empresaApi.cambiarEstado(conv.id, 'CERRADA');
-      if (tipo === 'eliminar') await empresaApi.eliminarConvocatoria(conv.id);
-      avisar({ publicar: 'Convocatoria publicada.', cerrar: 'Convocatoria cerrada.', eliminar: 'Borrador eliminado.' }[tipo]);
-      setPendiente(null);
-      recargar();
-    } catch (err) {
-      avisar(err.message, 'error');
-    } finally {
-      setProcesando(false);
+  const convocatorias = [
+    {
+      id: 1,
+      puesto: 'Practicante de Soporte TI',
+      carreras: 'Ing. de Sistemas',
+      publicacion: '02/08/2026',
+      cierre: '18/09/2026',
+      postulantes: 31,
+      estado: 'Vigente'
+    },
+    {
+      id: 2,
+      puesto: 'Practicante de Gestión Humana',
+      carreras: 'Psicología, Administración',
+      publicacion: '05/08/2026',
+      cierre: '20/09/2026',
+      postulantes: 14,
+      estado: 'Vigente'
+    },
+    {
+      id: 3,
+      puesto: 'Practicante de Mejora de Procesos',
+      carreras: 'Ing. Industrial',
+      publicacion: '12/08/2026',
+      cierre: '26/09/2026',
+      postulantes: 22,
+      estado: 'Vigente'
+    },
+    {
+      id: 4,
+      puesto: 'Practicante de Desarrollo de Software',
+      carreras: 'Ing. de Sistemas',
+      publicacion: '18/08/2026',
+      cierre: '30/09/2026',
+      postulantes: 23,
+      estado: 'Vigente'
+    },
+    {
+      id: 5,
+      puesto: 'Practicante de Finanzas',
+      carreras: 'Contabilidad, Administración',
+      publicacion: '02/07/2026',
+      cierre: '31/07/2026',
+      postulantes: 18,
+      estado: 'Cerrada'
+    },
+    {
+      id: 6,
+      puesto: 'Practicante de Comercio Exterior',
+      carreras: 'Administración',
+      publicacion: '15/06/2026',
+      cierre: '14/07/2026',
+      postulantes: 9,
+      estado: 'Cerrada'
+    },
+    {
+      id: 7,
+      puesto: 'Practicante de Data Analytics',
+      carreras: 'Ing. de Sistemas, Ing. Industrial',
+      publicacion: '01/06/2026',
+      cierre: '30/06/2026',
+      postulantes: 27,
+      estado: 'Cerrada'
+    },
+    {
+      id: 8,
+      puesto: 'Practicante de Marketing Digital',
+      carreras: 'Marketing, Comunicación',
+      publicacion: '—',
+      cierre: '—',
+      postulantes: 0,
+      estado: 'Borrador'
+    },
+    {
+      id: 9,
+      puesto: 'Practicante de Arquitectura de Datos',
+      carreras: 'Ing. de Sistemas',
+      publicacion: '—',
+      cierre: '—',
+      postulantes: 0,
+      estado: 'Borrador'
     }
-  };
+  ];
 
-  const duplicar = async (conv) => {
-    try {
-      const copia = await empresaApi.duplicar(conv.id);
-      avisar('Se creó una copia como borrador.');
-      navigate(`/empresa/convocatorias/${copia.id}/editar`);
-    } catch (err) {
-      avisar(err.message, 'error');
-    }
-  };
+  const filtros = [
+    { nombre: 'Todas', cantidad: 9 },
+    { nombre: 'Vigente', etiqueta: 'Vigentes', cantidad: 4 },
+    { nombre: 'Cerrada', etiqueta: 'Cerradas', cantidad: 3 },
+    { nombre: 'Borrador', etiqueta: 'Borradores', cantidad: 2 }
+  ];
 
-  const accion = pendiente && ACCIONES[pendiente.tipo];
+  const convocatoriasVisibles = convocatorias.filter((item) => {
+    const coincideEstado =
+      estadoSeleccionado === 'Todas' ||
+      item.estado === estadoSeleccionado;
+
+    const texto = busqueda.trim().toLowerCase();
+
+    const coincideBusqueda =
+      item.puesto.toLowerCase().includes(texto) ||
+      item.carreras.toLowerCase().includes(texto);
+
+    return coincideEstado && coincideBusqueda;
+  });
+
+  function abrirModal(item) {
+    setSeleccionada(item);
+    setModalCierre(true);
+  }
 
   return (
-    <Pagina>
-      <TituloPagina
-        titulo="Mis convocatorias"
-        subtitulo="Crea, publica y cierra tus convocatorias. Revisa a los postulantes de cada una."
-        acciones={<Link to="/empresa/convocatorias/nueva" className={botonPrimario}>Nueva convocatoria</Link>}
-      />
+    <div className="flex min-h-[650px] bg-[#F7F9FB] text-[#16212B]">
+      {/* Menú lateral */}
+      {/* 1. SIDEBAR LATERAL (240px) */}
+      <aside className="w-60 bg-white border-r border-[#E5E7EB] py-6 shrink-0 hidden md:block">
+        
+        {/* Bloque CONVOCATORIAS */}
+        <div className="mb-6">
+          <h3 className="px-6 text-[11px] font-bold text-[#6B7280] uppercase tracking-wider mb-2">
+            CONVOCATORIAS
+          </h3>
+          <nav className="space-y-0.5">
+            <Link to="/empresa/convocatorias" className="flex items-center gap-3 px-6 py-2.5 text-xs font-bold text-[#1A2B4C] bg-[#EEF2F7] border-l-4 border-[#1A2B4C]">
+              <span>■</span> Mis convocatorias
+            </Link>
+            <Link to="/empresa/nueva-convocatoria" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Nueva convocatoria
+            </Link>
+            <Link to="/empresa/bandeja" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Bandeja de postulantes
+            </Link>
+          </nav>
+        </div>
+        {/* Bloque EMPRESA */}
+        <div className="mb-6">
+          <h3 className="px-6 text-[11px] font-bold text-[#6B7280] uppercase tracking-wider mb-2">
+            EMPRESA
+          </h3>
+          <nav className="space-y-0.5">
+            <Link to="/empresa/perfil" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Perfil de la empresa
+            </Link>
+            <Link to="#" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Reseñas recibidas
+            </Link>
+          </nav>
+        </div>
+        
+        {/* Bloque CUENTA */}
+        <div>
+          <h3 className="px-6 text-[11px] font-bold text-[#6B7280] uppercase tracking-wider mb-2">
+            CUENTA
+          </h3>
+          <nav className="space-y-0.5">
+            <Link to="/cambiar-password" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Cambiar contraseña
+            </Link>
+            <Link to="/login" className="flex items-center gap-3 px-6 py-2.5 text-xs text-[#374151] hover:bg-[#F9FAFB] transition">
+              <span className="text-gray-400">■</span> Cerrar sesión
+            </Link>
+          </nav>
+        </div>
+      </aside>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex gap-1 rounded-md bg-white border border-[#DCE3EA] p-1" role="tablist">
-          {PESTANAS.map((p) => (
+
+
+      {/* Contenido */}
+      <div className="min-w-0 flex-1 p-5 lg:p-8">
+
+        {/* Título y botón */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="mb-1 text-xs text-[#67757F]">
+              Convocatorias ·
+              <span className="ml-1 font-semibold text-[#16212B]">
+                Mis convocatorias
+              </span>
+            </p>
+
+            <h1 className="text-[28px] font-semibold leading-8 text-[#16212B]">
+              Mis convocatorias
+            </h1>
+          </div>
+
+          <Link
+            to="/empresa/nueva-convocatoria"
+            className="rounded-md bg-[#123A5F] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0C2A46]"
+          >
+            + Nueva convocatoria
+          </Link>
+        </div>
+
+        {/* Buscador y filtros */}
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            aria-label="Buscar por puesto o carrera"
+            placeholder="Buscar por puesto o carrera"
+            value={busqueda}
+            onChange={(evento) => setBusqueda(evento.target.value)}
+            className="h-11 w-full rounded-md border border-[#DCE3EA] bg-white px-3 text-sm text-[#16212B] outline-none placeholder:text-[#67757F] focus:border-[#123A5F] sm:w-[340px]"
+          />
+
+          <div className="flex flex-wrap gap-2">
+            {filtros.map((filtro) => (
+              <button
+                key={filtro.nombre}
+                type="button"
+                onClick={() => setEstadoSeleccionado(filtro.nombre)}
+                className={`rounded border px-3 py-2 text-sm ${
+                  estadoSeleccionado === filtro.nombre
+                    ? 'border-[#123A5F] bg-[#123A5F] font-semibold text-white'
+                    : 'border-[#DCE3EA] bg-white text-[#16212B] hover:bg-[#E6EEF5]'
+                }`}
+              >
+                {filtro.etiqueta || filtro.nombre}
+                {' · '}
+                {filtro.cantidad}
+              </button>
+            ))}
+          </div>
+
+          <p className="ml-auto text-xs text-[#67757F]">
+            {sinConvocatorias ? 0 : convocatoriasVisibles.length}
+            {' convocatorias · ordenadas por cierre'}
+          </p>
+        </div>
+
+        {/* Controles de simulación que ya tenía tu código */}
+        <div className="mb-4 flex flex-wrap gap-4 rounded border border-[#DCE3EA] bg-[#E6EEF5] p-3 text-xs text-[#123A5F]">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={verFiltrosActivos}
+              onChange={() =>
+                setVerFiltrosActivos(!verFiltrosActivos)
+              }
+              className="accent-[#123A5F]"
+            />
+            Simular Filtros Activos
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={sinConvocatorias}
+              onChange={() =>
+                setSinConvocatorias(!sinConvocatorias)
+              }
+              className="accent-[#123A5F]"
+            />
+            Simular Estado Vacío
+          </label>
+        </div>
+
+        {/* Simulación de filtros activos */}
+        {verFiltrosActivos && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-[#DCE3EA] bg-white p-3">
+            <span className="text-xs font-semibold text-[#67757F]">
+              FILTROS:
+            </span>
+
+            <span className="flex items-center gap-2 rounded border border-[#BDCEDD] bg-[#E6EEF5] px-3 py-1 text-xs text-[#123A5F]">
+              Vigentes
+
+              <button
+                type="button"
+                aria-label="Quitar filtro de vigentes"
+                onClick={() => setVerFiltrosActivos(false)}
+              >
+                ×
+              </button>
+            </span>
+
+            <span className="flex items-center gap-2 rounded border border-[#BDCEDD] bg-[#E6EEF5] px-3 py-1 text-xs text-[#123A5F]">
+              Ingeniería de Sistemas
+
+              <button
+                type="button"
+                aria-label="Quitar filtro de carrera"
+                onClick={() => setVerFiltrosActivos(false)}
+              >
+                ×
+              </button>
+            </span>
+
             <button
-              key={p.valor}
-              role="tab"
-              aria-selected={estado === p.valor}
-              onClick={() => setEstado(p.valor)}
-              className={`h-8 px-3 rounded text-[13px] font-semibold ${estado === p.valor ? 'bg-[#123A5F] text-white' : 'text-[#16212B] hover:bg-[#F5F7FA]'}`}
+              type="button"
+              onClick={() => setVerFiltrosActivos(false)}
+              className="text-xs font-semibold text-[#123A5F] hover:underline"
             >
-              {p.texto}
+              Limpiar todo
             </button>
-          ))}
-        </div>
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por puesto" className={`${claseInput()} max-w-xs`} aria-label="Buscar por puesto" />
-      </div>
+          </div>
+        )}
 
-      {cargando && <Cargando />}
-      {error && <ErrorCarga error={error} alReintentar={recargar} />}
-      {lista && lista.length === 0 && (
-        <EstadoVacio
-          titulo={q || estado ? 'No hay convocatorias con esos filtros' : 'Aún no creas convocatorias'}
-          texto={q || estado ? 'Prueba con otro estado o búsqueda.' : 'Crea tu primera convocatoria y publícala cuando esté lista.'}
-          accion={!q && !estado && <Link to="/empresa/convocatorias/nueva" className={botonPrimario}>Nueva convocatoria</Link>}
-        />
-      )}
-      {lista && lista.length > 0 && (
-        <div className={`${tarjeta} overflow-x-auto`}>
-          <table className="w-full text-left text-[14px]">
-            <thead className="bg-[#F7F9FB] text-[12px] uppercase tracking-[0.06em] text-[#67757F]">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Puesto</th>
-                <th className="px-3 py-3 font-semibold">Estado</th>
-                <th className="px-3 py-3 font-semibold">Cierre</th>
-                <th className="px-3 py-3 font-semibold text-right">Postulantes</th>
-                <th className="px-5 py-3 font-semibold text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE3EA]">
-              {lista.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-5 py-3">
-                    <p className="font-semibold text-[#123A5F]">{c.puesto}</p>
-                    <p className="text-[13px] text-[#67757F]">{c.modalidadNombre} · {c.jornadaNombre} · {c.distrito}</p>
-                  </td>
-                  <td className="px-3 py-3"><EtiquetaEstado estado={c.estado} /></td>
-                  <td className="px-3 py-3 whitespace-nowrap">
-                    {fecha(c.fechaCierre)}
-                    {c.estado === 'PUBLICADA' && <p className={`text-[12px] ${c.diasParaCierre < 0 ? 'text-[#B4322B]' : 'text-[#67757F]'}`}>{textoCierre(c.diasParaCierre)}</p>}
-                  </td>
-                  <td className="px-3 py-3 text-right">
-                    {c.estado === 'BORRADOR' ? (
-                      <span className="text-[#67757F]">—</span>
-                    ) : (
-                      <Link to={`/empresa/convocatorias/${c.id}/postulantes`} className="font-bold text-[#123A5F] hover:underline tabular-nums">
-                        {c.totalPostulaciones}
-                      </Link>
-                    )}
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-[13px] font-semibold">
-                      {c.estado !== 'CERRADA' && <Link to={`/empresa/convocatorias/${c.id}/editar`} className="text-[#123A5F] hover:underline">Editar</Link>}
-                      {c.estado === 'BORRADOR' && <button onClick={() => setPendiente({ tipo: 'publicar', conv: c })} className="text-[#2F7D4F] hover:underline">Publicar</button>}
-                      {c.estado === 'PUBLICADA' && <button onClick={() => setPendiente({ tipo: 'cerrar', conv: c })} className="text-[#B7791F] hover:underline">Cerrar</button>}
-                      <button onClick={() => duplicar(c)} className="text-[#123A5F] hover:underline">Duplicar</button>
-                      {c.estado === 'BORRADOR' && <button onClick={() => setPendiente({ tipo: 'eliminar', conv: c })} className="text-[#B4322B] hover:underline">Eliminar</button>}
-                    </div>
-                  </td>
+        {sinConvocatorias ? (
+
+          /* Estado vacío */
+          <section className="rounded-md border border-[#DCE3EA] bg-white px-6 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-[#E6EEF5] text-2xl text-[#123A5F]">
+              ▤
+            </div>
+
+            <h2 className="mb-2 text-xl font-semibold text-[#123A5F]">
+              Aún no publicas convocatorias
+            </h2>
+
+            <p className="mx-auto mb-6 max-w-md text-sm leading-6 text-[#67757F]">
+              Publica tu primera convocatoria y aparecerá en el
+              catálogo de los estudiantes cuya carrera coincida
+              con el perfil buscado.
+            </p>
+
+            <Link
+              to="/empresa/nueva-convocatoria"
+              className="inline-block rounded-md bg-[#123A5F] px-5 py-3 text-sm font-semibold text-white"
+            >
+              Crear mi primera convocatoria
+            </Link>
+          </section>
+
+        ) : (
+
+          /* Tabla */
+          <div className="min-h-[680px] overflow-x-auto rounded-md border border-[#DCE3EA] bg-white">
+            <table className="w-full min-w-[1100px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#DCE3EA] bg-[#F7F9FB] text-[11px] font-semibold tracking-widest text-[#67757F]">
+                  <th scope="col" className="px-5 py-4">
+                    PUESTO
+                  </th>
+                  <th scope="col" className="px-4 py-4">
+                    CARRERAS
+                  </th>
+                  <th scope="col" className="px-4 py-4">
+                    PUBLICACIÓN
+                  </th>
+                  <th scope="col" className="px-4 py-4">
+                    CIERRE
+                  </th>
+                  <th scope="col" className="px-4 py-4 text-right">
+                    POSTULANTES
+                  </th>
+                  <th scope="col" className="px-4 py-4">
+                    ESTADO
+                  </th>
+                  <th scope="col" className="px-5 py-4 text-right">
+                    ACCIONES
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
 
-      <DialogoConfirmacion
-        abierto={Boolean(pendiente)}
-        titulo={accion?.titulo}
-        mensaje={pendiente && `${pendiente.conv.puesto}. ${accion.texto}`}
-        textoConfirmar={accion?.boton}
-        peligro={accion?.peligro}
-        procesando={procesando}
-        alConfirmar={confirmar}
-        alCancelar={() => setPendiente(null)}
-      />
-    </Pagina>
+              <tbody>
+                {convocatoriasVisibles.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-b border-[#DCE3EA] text-sm hover:bg-[#F7F9FB]"
+                  >
+                    <td className="px-5 py-4 font-medium text-[#16212B]">
+                      {item.puesto}
+                    </td>
+
+                    <td className="px-4 py-4 text-[#67757F]">
+                      {item.carreras}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4 text-[#16212B]">
+                      {item.publicacion}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4 text-[#16212B]">
+                      {item.cierre}
+                    </td>
+
+                    <td className="px-4 py-4 text-right font-semibold text-[#16212B]">
+                      {item.postulantes}
+                    </td>
+
+                    <td className="px-4 py-4">
+                      {item.estado === 'Vigente' && (
+                        <span className="rounded bg-[#E4F2EB] px-2 py-1 text-xs font-semibold text-[#1E7F4D]">
+                          Vigente
+                        </span>
+                      )}
+
+                      {item.estado === 'Cerrada' && (
+                        <span className="rounded bg-[#EDF1F4] px-2 py-1 text-xs font-semibold text-[#67757F]">
+                          Cerrada
+                        </span>
+                      )}
+
+                      {item.estado === 'Borrador' && (
+                        <span className="rounded border border-dashed border-[#BDCEDD] bg-[#EDF1F4] px-2 py-1 text-xs font-semibold text-[#67757F]">
+                          Borrador
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        aria-label={`Acciones de ${item.puesto}`}
+                        onClick={() => abrirModal(item)}
+                        className="rounded px-2 text-xl leading-5 text-[#67757F] hover:bg-[#E6EEF5]"
+                      >
+                        ⋯
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+
+                {convocatoriasVisibles.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-5 py-12 text-center text-sm text-[#67757F]"
+                    >
+                      No se encontraron convocatorias.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Paginación */}
+        {!sinConvocatorias && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-[#67757F]">
+              Mostrando {convocatoriasVisibles.length === 0 ? 0 : 1}
+              –{convocatoriasVisibles.length} de{' '}
+              {convocatoriasVisibles.length} convocatorias
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled
+                className="rounded border border-[#DCE3EA] bg-white px-3 py-2 text-sm text-[#94A3B8]"
+              >
+                Anterior
+              </button>
+
+              <button
+                type="button"
+                aria-current="page"
+                className="rounded bg-[#123A5F] px-3 py-2 text-sm font-semibold text-white"
+              >
+                1
+              </button>
+
+              <button
+                type="button"
+                disabled
+                className="rounded border border-[#DCE3EA] bg-white px-3 py-2 text-sm text-[#94A3B8]"
+              >
+                Siguiente
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Modal de demostración */}
+        {modalCierre && seleccionada && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="titulo-cierre"
+              className="w-full max-w-md rounded-md border border-[#DCE3EA] bg-white p-6 shadow-lg"
+            >
+              <h2
+                id="titulo-cierre"
+                className="mb-3 text-xl font-semibold text-[#123A5F]"
+              >
+                ¿Cerrar esta convocatoria?
+              </h2>
+
+              <p className="mb-4 text-sm leading-6 text-[#16212B]">
+                «{seleccionada.puesto}» tiene{' '}
+                {seleccionada.postulantes} postulantes. Al cerrarla,
+                los estudiantes ya no podrán postular y la
+                convocatoria saldrá del catálogo.
+              </p>
+
+              <div className="mb-6 rounded border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                <strong>Esta acción no se puede deshacer.</strong>{' '}
+                Las postulaciones recibidas se conservan en tu bandeja.
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setModalCierre(false)}
+                  className="rounded border border-[#DCE3EA] bg-white px-4 py-2 text-sm font-semibold text-[#16212B]"
+                >
+                  Mantener abierta
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setModalCierre(false)}
+                  className="rounded bg-[#B4322B] px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Cerrar convocatoria
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
   );
 }

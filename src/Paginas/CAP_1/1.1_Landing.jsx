@@ -1,29 +1,6 @@
-// HU-1 · 1.1 Página de inicio. Números y convocatorias destacadas vienen de la API (HU-4).
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { catalogoApi } from '../../api/catalogo.api';
-import { useCatalogos } from '../../context/CatalogosContext';
-import { useCarga } from '../../hooks/useCarga';
-import { soles, fecha } from '../../utils/formato';
-import { Avatar } from '../../componentes/comunes';
+import React from 'react';
 
 export default function Landing() {
-  const navigate = useNavigate();
-  const { carreras } = useCatalogos();
-  const [puesto, setPuesto] = useState('');
-  const [carrera, setCarrera] = useState('');
-  const [imagenOk, setImagenOk] = useState(true);
-  const { datos: resumen } = useCarga(() => catalogoApi.resumen(), []);
-  const { datos: destacadas, cargando } = useCarga(() => catalogoApi.buscar({ orden: 'recientes', porPagina: 4 }), []);
-
-  const buscar = (e) => {
-    e.preventDefault();
-    const p = new URLSearchParams();
-    if (puesto.trim()) p.set('q', puesto.trim());
-    if (carrera) p.set('carreras', carrera);
-    navigate(`/convocatorias${p.toString() ? `?${p}` : ''}`);
-  };
-
   return (
     <>
       {/* Presentación y buscador */}
@@ -40,7 +17,7 @@ export default function Landing() {
               con tu perfil y sigue el estado de cada postulación.
             </p>
 
-            <form onSubmit={buscar} className="mt-5 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <div className="mt-5 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
               <div>
                 <label
                   htmlFor="puesto"
@@ -52,8 +29,6 @@ export default function Landing() {
                 <input
                   id="puesto"
                   type="text"
-                  value={puesto}
-                  onChange={(e) => setPuesto(e.target.value)}
                   placeholder="Ej. «Practicante de Data Analytics»"
                   className="h-12 w-full rounded-md border border-[#DCE3EA] bg-white px-3 text-sm text-[#16212B]"
                 />
@@ -69,50 +44,32 @@ export default function Landing() {
 
                 <select
                   id="carrera"
-                  value={carrera}
-                  onChange={(e) => setCarrera(e.target.value)}
-                  className="h-12 w-full rounded-md border border-[#DCE3EA] bg-white px-3 text-sm text-[#16212B]"
+                  className="h-12 w-full rounded-md border border-[#DCE3EA] bg-white px-3 text-sm text-[#67757F]"
                 >
-                  <option value="">Todas las carreras</option>
-                  {carreras.map((c) => (
-                    <option key={c.valor} value={c.valor}>{c.etiqueta}</option>
-                  ))}
+                  <option>Todas las carreras</option>
+                  <option>Ingeniería de Sistemas</option>
+                  <option>Ingeniería Industrial</option>
+                  <option>Marketing</option>
                 </select>
               </div>
 
               <button
-                type="submit"
+                type="button"
                 className="h-12 rounded-md bg-[#123A5F] px-6 text-sm font-semibold text-white hover:bg-[#0C2A46]"
               >
                 Buscar
               </button>
-            </form>
+            </div>
 
             <div className="mt-5 flex flex-wrap gap-6 text-xs font-semibold text-[#67757F]">
-              {resumen && (
-                <>
-                  <p>{resumen.convocatoriasVigentes} convocatorias vigentes</p>
-                  <p>{resumen.empresasPublicando} empresas publicando</p>
-                  <p>{resumen.carreras} carreras</p>
-                </>
-              )}
+              <p>128 convocatorias vigentes</p>
+              <p>46 empresas publicando</p>
+              <p>10 carreras</p>
             </div>
           </div>
 
-          <div className="h-[152px] overflow-hidden rounded-md border border-[#DCE3EA] bg-gradient-to-br from-[#123A5F] to-[#2A5A8B] lg:h-[200px]">
-            {imagenOk ? (
-              <img
-                src="https://bogota.gov.co/sites/default/files/styles/1050px/public/2024-03/enel-colombia-practicas-1.jpg"
-                alt="Estudiantes trabajando en una oficina"
-                onError={() => setImagenOk(false)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full flex-col justify-center px-6 text-white">
-                <p className="text-sm font-semibold uppercase tracking-widest text-[#A3B8C9]">PrácticaLima</p>
-                <p className="mt-1 text-lg font-bold">Prácticas para estudiantes de la Universidad de Lima</p>
-              </div>
-            )}
+          <div className="h-[152px] overflow-hidden rounded-md border border-[#DCE3EA]">
+            <img src="https://bogota.gov.co/sites/default/files/styles/1050px/public/2024-03/enel-colombia-practicas-1.jpg" alt="Estudiantes trabajando en una oficina" className="h-full w-full object-cover" />
           </div>
         </div>
       </section>
@@ -127,41 +84,142 @@ export default function Landing() {
             Convocatorias destacadas
           </h2>
 
-          <Link
-            to="/convocatorias"
+          <a
+            href="#convocatorias"
             className="text-sm font-semibold text-[#0F8B7E]"
           >
             Ver todas las convocatorias →
-          </Link>
+          </a>
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          {cargando && <p className="text-sm text-[#67757F]">Cargando convocatorias...</p>}
-          {destacadas && destacadas.items.length === 0 && (
-            <p className="text-sm text-[#67757F]">Aún no hay convocatorias vigentes.</p>
-          )}
-          {destacadas?.items.map((c) => (
-            <article key={c.id} className="rounded-md border border-[#DCE3EA] bg-white p-4">
-              <div className="flex items-start gap-3">
-                <Avatar nombre={c.empresa.razonSocial} url={c.empresa.logoUrl} />
-                <div className="min-w-0 flex-1">
-                  <Link to={`/convocatorias/${c.id}`} className="text-base font-medium text-[#123A5F] hover:underline">
-                    {c.puesto}
-                  </Link>
-                  <p className="mt-1 text-sm text-[#16212B]">
-                    {c.empresa.razonSocial} · {c.empresa.sector}
+          <article className="rounded-md border border-[#DCE3EA] bg-white p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#E6EEF5] text-xs font-bold text-[#123A5F]">
+                AP
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-medium text-[#123A5F]">
+                  Practicante de Desarrollo de Software
+                </h3>
+
+                <p className="mt-1 text-sm text-[#16212B]">
+                  Consultora Andes Perú · Consultoría
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[#67757F]">
+                    Ing. de Sistemas · Híbrido · San Isidro
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-[#67757F]">
-                      {c.carrerasNombres[0]} · {c.modalidadNombre} · {c.distrito}
-                    </p>
-                    <p className="text-sm font-bold text-[#16212B] tabular-nums">{soles(c.subvencion)}</p>
-                    <p className="text-xs text-[#67757F]">Cierra {fecha(c.fechaCierre)}</p>
-                  </div>
+
+                  <p className="text-sm font-bold text-[#16212B]">
+                    S/ 1,850.00
+                  </p>
+
+                  <p className="text-xs text-[#67757F]">
+                    Cierra 30/09/2026
+                  </p>
                 </div>
               </div>
-            </article>
-          ))}
+            </div>
+          </article>
+
+          <article className="rounded-md border border-[#DCE3EA] bg-white p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#E6EEF5] text-xs font-bold text-[#123A5F]">
+                BM
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-medium text-[#123A5F]">
+                  Practicante de Data Analytics
+                </h3>
+
+                <p className="mt-1 text-sm text-[#16212B]">
+                  Banco Marítimo del Sur · Banca y finanzas
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[#67757F]">
+                    Ing. de Sistemas · Presencial · Miraflores
+                  </p>
+
+                  <p className="text-sm font-bold text-[#16212B]">
+                    S/ 2,100.00
+                  </p>
+
+                  <p className="text-xs text-[#67757F]">
+                    Cierra 24/09/2026
+                  </p>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article className="rounded-md border border-[#DCE3EA] bg-white p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#E6EEF5] text-xs font-bold text-[#123A5F]">
+                TR
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-medium text-[#123A5F]">
+                  Practicante de Marketing Digital
+                </h3>
+
+                <p className="mt-1 text-sm text-[#16212B]">
+                  Retail Terravista · Retail
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[#67757F]">
+                    Marketing · Remoto · Surco
+                  </p>
+
+                  <p className="text-sm font-bold text-[#16212B]">
+                    S/ 1,400.00
+                  </p>
+
+                  <p className="text-xs text-[#67757F]">
+                    Cierra 12/10/2026
+                  </p>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article className="rounded-md border border-[#DCE3EA] bg-white p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#E6EEF5] text-xs font-bold text-[#123A5F]">
+                MI
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-medium text-[#123A5F]">
+                  Practicante de Mejora de Procesos
+                </h3>
+
+                <p className="mt-1 text-sm text-[#16212B]">
+                  Minera Illari · Minería
+                </p>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[#67757F]">
+                    Ing. Industrial · Híbrido · San Borja
+                  </p>
+
+                  <p className="text-sm font-bold text-[#16212B]">
+                    S/ 2,300.00
+                  </p>
+
+                  <p className="text-xs text-[#67757F]">
+                    Cierra 05/10/2026
+                  </p>
+                </div>
+              </div>
+            </div>
+          </article>
         </div>
 
         {/* Cómo funciona */}
@@ -234,13 +292,13 @@ export default function Landing() {
             </p>
           </div>
 
-          <Link
+          <button
             id="publicar"
-            to="/registro-empresa"
+            type="button"
             className="shrink-0 rounded-md bg-[#0F8B7E] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0C756A]"
           >
             Publicar convocatoria
-          </Link>
+          </button>
         </div>
       </section>
     </>
