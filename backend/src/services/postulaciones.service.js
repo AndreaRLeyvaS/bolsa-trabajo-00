@@ -200,11 +200,17 @@ export const misPostulaciones = async function (estudianteId, estado) {
         id : p.id,
         estado : p.estado,
         fecha : p.fecha,
+        fechaRevision : p.fechaRevision,
+        fechaResultado : p.fechaResultado,
         fechaActualizacion : p.fechaActualizacion,
         puedeRetirar : puedeRetirar(p),
         convocatoria : {
           id : p.convocatoria.id,
           puesto : p.convocatoria.puesto,
+          modalidad : p.convocatoria.modalidad,
+          jornada : p.convocatoria.jornada,
+          distrito : p.convocatoria.distrito,
+          subvencion : p.convocatoria.subvencion,
           fechaCierre : p.convocatoria.fechaCierre,
           empresa : p.convocatoria.empresa
         }
